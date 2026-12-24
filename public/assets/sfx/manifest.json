@@ -1,0 +1,599 @@
+{
+ "schema": "sound-effects-export/1",
+ "made_by": "sound-effects 0.5.2",
+ "target": "web",
+ "render": "render-v1",
+ "title": "Savannah Guerillas — Stage 1-1 SFX",
+ "rate": 48000,
+ "formats": [
+  "wav"
+ ],
+ "level": {
+  "mode": "match",
+  "ceiling_dbtp": -1.0,
+  "target_lufs": -19.824256323026518,
+  "limited_by": "ladder_grab_01",
+  "held": true,
+  "next": {
+   "sound": "ladder_grab",
+   "rise_db": 1.08,
+   "then": "gun_smg_02"
+  }
+ },
+ "files": 23,
+ "sounds": [
+  {
+   "id": "gun_smg",
+   "category": "impact",
+   "use": "one_shot",
+   "channels": 1,
+   "trim_db": -2.0,
+   "notes": "Savannah SMG crisp tactical shot",
+   "files": [
+    {
+     "path": "sfx/gun_smg_01.wav",
+     "variant": 1,
+     "format": "wav",
+     "bits": 16,
+     "channels": 1,
+     "loop": null,
+     "frames": 9511,
+     "frames_added": 0,
+     "true_peak_dbtp": -2.6462344312931796,
+     "loudness_lufs": -21.82423517405596,
+     "loudness_measure": "brief",
+     "bytes": 19066
+    },
+    {
+     "path": "sfx/gun_smg_02.wav",
+     "variant": 2,
+     "format": "wav",
+     "bits": 16,
+     "channels": 1,
+     "loop": null,
+     "frames": 9504,
+     "frames_added": 0,
+     "true_peak_dbtp": -2.081803025379397,
+     "loudness_lufs": -21.824256709448154,
+     "loudness_measure": "brief",
+     "bytes": 19052
+    }
+   ],
+   "engine": {
+    "play": "decodeAudioData, then an AudioBufferSourceNode per play",
+    "sources": [
+     "mdn_buffer_source",
+     "mdn_codecs"
+    ]
+   }
+  },
+  {
+   "id": "gun_shotgun",
+   "category": "impact",
+   "use": "one_shot",
+   "channels": 1,
+   "trim_db": 0.5,
+   "notes": "Breacher Scatter heavy booming shotgun blast",
+   "files": [
+    {
+     "path": "sfx/gun_shotgun_01.wav",
+     "variant": 1,
+     "format": "wav",
+     "bits": 16,
+     "channels": 1,
+     "loop": null,
+     "frames": 11521,
+     "frames_added": 0,
+     "true_peak_dbtp": -3.6809623934119218,
+     "loudness_lufs": -19.324228493505228,
+     "loudness_measure": "brief",
+     "bytes": 23086
+    },
+    {
+     "path": "sfx/gun_shotgun_02.wav",
+     "variant": 2,
+     "format": "wav",
+     "bits": 16,
+     "channels": 1,
+     "loop": null,
+     "frames": 11725,
+     "frames_added": 0,
+     "true_peak_dbtp": -4.546248285858953,
+     "loudness_lufs": -19.324272103413982,
+     "loudness_measure": "brief",
+     "bytes": 23494
+    }
+   ],
+   "engine": {
+    "play": "decodeAudioData, then an AudioBufferSourceNode per play",
+    "sources": [
+     "mdn_buffer_source",
+     "mdn_codecs"
+    ]
+   }
+  },
+  {
+   "id": "jump",
+   "category": "foley",
+   "use": "one_shot",
+   "channels": 1,
+   "trim_db": -4.0,
+   "notes": "Snappy platformer leap",
+   "files": [
+    {
+     "path": "sfx/jump_01.wav",
+     "variant": 1,
+     "format": "wav",
+     "bits": 16,
+     "channels": 1,
+     "loop": null,
+     "frames": 9340,
+     "frames_added": 0,
+     "true_peak_dbtp": -3.7615921079381076,
+     "loudness_lufs": -23.824229961322942,
+     "loudness_measure": "brief",
+     "bytes": 18724
+    },
+    {
+     "path": "sfx/jump_02.wav",
+     "variant": 2,
+     "format": "wav",
+     "bits": 16,
+     "channels": 1,
+     "loop": null,
+     "frames": 9363,
+     "frames_added": 0,
+     "true_peak_dbtp": -4.162311802557628,
+     "loudness_lufs": -23.824219927184377,
+     "loudness_measure": "brief",
+     "bytes": 18770
+    }
+   ],
+   "engine": {
+    "play": "decodeAudioData, then an AudioBufferSourceNode per play",
+    "sources": [
+     "mdn_buffer_source",
+     "mdn_codecs"
+    ]
+   }
+  },
+  {
+   "id": "dash",
+   "category": "foley",
+   "use": "one_shot",
+   "channels": 1,
+   "trim_db": -2.5,
+   "notes": "Velocity Dash / Armored Roll air slice",
+   "files": [
+    {
+     "path": "sfx/dash_01.wav",
+     "variant": 1,
+     "format": "wav",
+     "bits": 16,
+     "channels": 1,
+     "loop": null,
+     "frames": 11510,
+     "frames_added": 0,
+     "true_peak_dbtp": -7.756347883504374,
+     "loudness_lufs": -22.324243506278336,
+     "loudness_measure": "brief",
+     "bytes": 23064
+    },
+    {
+     "path": "sfx/dash_02.wav",
+     "variant": 2,
+     "format": "wav",
+     "bits": 16,
+     "channels": 1,
+     "loop": null,
+     "frames": 11498,
+     "frames_added": 0,
+     "true_peak_dbtp": -6.724100065041608,
+     "loudness_lufs": -22.324264012005163,
+     "loudness_measure": "brief",
+     "bytes": 23040
+    }
+   ],
+   "engine": {
+    "play": "decodeAudioData, then an AudioBufferSourceNode per play",
+    "sources": [
+     "mdn_buffer_source",
+     "mdn_codecs"
+    ]
+   }
+  },
+  {
+   "id": "ladder_grab",
+   "category": "foley",
+   "use": "one_shot",
+   "channels": 1,
+   "trim_db": -4.0,
+   "notes": "Wooden outpost ladder rung grab",
+   "files": [
+    {
+     "path": "sfx/ladder_grab_01.wav",
+     "variant": 1,
+     "format": "wav",
+     "bits": 16,
+     "channels": 1,
+     "loop": null,
+     "frames": 9434,
+     "frames_added": 0,
+     "true_peak_dbtp": -1.0003547569632145,
+     "loudness_lufs": -23.824278325769644,
+     "loudness_measure": "brief",
+     "bytes": 18912
+    },
+    {
+     "path": "sfx/ladder_grab_02.wav",
+     "variant": 2,
+     "format": "wav",
+     "bits": 16,
+     "channels": 1,
+     "loop": null,
+     "frames": 9447,
+     "frames_added": 0,
+     "true_peak_dbtp": -1.2100832594079765,
+     "loudness_lufs": -23.824293156623664,
+     "loudness_measure": "brief",
+     "bytes": 18938
+    }
+   ],
+   "engine": {
+    "play": "decodeAudioData, then an AudioBufferSourceNode per play",
+    "sources": [
+     "mdn_buffer_source",
+     "mdn_codecs"
+    ]
+   }
+  },
+  {
+   "id": "blood_hit",
+   "category": "impact",
+   "use": "one_shot",
+   "channels": 1,
+   "trim_db": -1.5,
+   "notes": "Wet punchy bullet impact on enemy",
+   "files": [
+    {
+     "path": "sfx/blood_hit_01.wav",
+     "variant": 1,
+     "format": "wav",
+     "bits": 16,
+     "channels": 1,
+     "loop": null,
+     "frames": 9813,
+     "frames_added": 0,
+     "true_peak_dbtp": -2.647054355080191,
+     "loudness_lufs": -21.32425060084302,
+     "loudness_measure": "brief",
+     "bytes": 19670
+    },
+    {
+     "path": "sfx/blood_hit_02.wav",
+     "variant": 2,
+     "format": "wav",
+     "bits": 16,
+     "channels": 1,
+     "loop": null,
+     "frames": 9792,
+     "frames_added": 0,
+     "true_peak_dbtp": -2.621707021169942,
+     "loudness_lufs": -21.324253176697866,
+     "loudness_measure": "brief",
+     "bytes": 19628
+    }
+   ],
+   "engine": {
+    "play": "decodeAudioData, then an AudioBufferSourceNode per play",
+    "sources": [
+     "mdn_buffer_source",
+     "mdn_codecs"
+    ]
+   }
+  },
+  {
+   "id": "gore_kill",
+   "category": "impact",
+   "use": "one_shot",
+   "channels": 1,
+   "trim_db": 0.5,
+   "notes": "Heavy arcade gory enemy obliteration crunch and splat",
+   "files": [
+    {
+     "path": "sfx/gore_kill_01.wav",
+     "variant": 1,
+     "format": "wav",
+     "bits": 16,
+     "channels": 1,
+     "loop": null,
+     "frames": 10937,
+     "frames_added": 0,
+     "true_peak_dbtp": -3.8256321939534605,
+     "loudness_lufs": -19.324275745921746,
+     "loudness_measure": "brief",
+     "bytes": 21918
+    },
+    {
+     "path": "sfx/gore_kill_02.wav",
+     "variant": 2,
+     "format": "wav",
+     "bits": 16,
+     "channels": 1,
+     "loop": null,
+     "frames": 10920,
+     "frames_added": 0,
+     "true_peak_dbtp": -4.273058981884002,
+     "loudness_lufs": -19.324263399774438,
+     "loudness_measure": "brief",
+     "bytes": 21884
+    }
+   ],
+   "engine": {
+    "play": "decodeAudioData, then an AudioBufferSourceNode per play",
+    "sources": [
+     "mdn_buffer_source",
+     "mdn_codecs"
+    ]
+   }
+  },
+  {
+   "id": "explosion",
+   "category": "impact",
+   "use": "one_shot",
+   "channels": 1,
+   "trim_db": 1.5,
+   "notes": "Fuel barrel, grenade, mortar, and C4 demo charge blast",
+   "files": [
+    {
+     "path": "sfx/explosion_01.wav",
+     "variant": 1,
+     "format": "wav",
+     "bits": 16,
+     "channels": 1,
+     "loop": null,
+     "frames": 25581,
+     "frames_added": 0,
+     "true_peak_dbtp": -4.638897210250976,
+     "loudness_lufs": -18.32425932264119,
+     "loudness_measure": "brief",
+     "bytes": 51206
+    },
+    {
+     "path": "sfx/explosion_02.wav",
+     "variant": 2,
+     "format": "wav",
+     "bits": 16,
+     "channels": 1,
+     "loop": null,
+     "frames": 24354,
+     "frames_added": 0,
+     "true_peak_dbtp": -3.935857495391865,
+     "loudness_lufs": -18.324252183235437,
+     "loudness_measure": "brief",
+     "bytes": 48752
+    }
+   ],
+   "engine": {
+    "play": "decodeAudioData, then an AudioBufferSourceNode per play",
+    "sources": [
+     "mdn_buffer_source",
+     "mdn_codecs"
+    ]
+   }
+  },
+  {
+   "id": "shield_clang",
+   "category": "impact",
+   "use": "one_shot",
+   "channels": 1,
+   "trim_db": -1.5,
+   "notes": "Metallic bullet ricochet off Rhino riot shield or Zola Armored Roll",
+   "files": [
+    {
+     "path": "sfx/shield_clang_01.wav",
+     "variant": 1,
+     "format": "wav",
+     "bits": 16,
+     "channels": 1,
+     "loop": null,
+     "frames": 8892,
+     "frames_added": 0,
+     "true_peak_dbtp": -5.147928900029872,
+     "loudness_lufs": -21.324240046209397,
+     "loudness_measure": "brief",
+     "bytes": 17828
+    },
+    {
+     "path": "sfx/shield_clang_02.wav",
+     "variant": 2,
+     "format": "wav",
+     "bits": 16,
+     "channels": 1,
+     "loop": null,
+     "frames": 8885,
+     "frames_added": 0,
+     "true_peak_dbtp": -4.378268196767302,
+     "loudness_lufs": -21.324243801727132,
+     "loudness_measure": "brief",
+     "bytes": 17814
+    }
+   ],
+   "engine": {
+    "play": "decodeAudioData, then an AudioBufferSourceNode per play",
+    "sources": [
+     "mdn_buffer_source",
+     "mdn_codecs"
+    ]
+   }
+  },
+  {
+   "id": "token_pickup",
+   "category": "retro",
+   "use": "one_shot",
+   "channels": 1,
+   "trim_db": -2.5,
+   "notes": "Golden Squad Token two-note 16-bit pickup chime",
+   "files": [
+    {
+     "path": "sfx/token_pickup_01.wav",
+     "variant": 1,
+     "format": "wav",
+     "bits": 16,
+     "channels": 1,
+     "loop": null,
+     "frames": 17580,
+     "frames_added": 0,
+     "true_peak_dbtp": -12.925718785530409,
+     "loudness_lufs": -22.32429174305045,
+     "loudness_measure": "brief",
+     "bytes": 35204
+    }
+   ],
+   "engine": {
+    "play": "decodeAudioData, then an AudioBufferSourceNode per play",
+    "sources": [
+     "mdn_buffer_source",
+     "mdn_codecs"
+    ]
+   }
+  },
+  {
+   "id": "hero_switch",
+   "category": "ui",
+   "use": "one_shot",
+   "channels": 1,
+   "trim_db": -3.5,
+   "notes": "Tactical radio chirp when hot-swapping squad members 1-5",
+   "files": [
+    {
+     "path": "sfx/hero_switch_01.wav",
+     "variant": 1,
+     "format": "wav",
+     "bits": 16,
+     "channels": 1,
+     "loop": null,
+     "frames": 9857,
+     "frames_added": 0,
+     "true_peak_dbtp": -4.680052647351897,
+     "loudness_lufs": -23.324249946685203,
+     "loudness_measure": "brief",
+     "bytes": 19758
+    }
+   ],
+   "engine": {
+    "play": "decodeAudioData, then an AudioBufferSourceNode per play",
+    "sources": [
+     "mdn_buffer_source",
+     "mdn_codecs"
+    ]
+   }
+  },
+  {
+   "id": "trunk_blast",
+   "category": "impact",
+   "use": "one_shot",
+   "channels": 1,
+   "trim_db": 0.5,
+   "notes": "Tembo pressurized Trunk Blast air-cannon shockwave",
+   "files": [
+    {
+     "path": "sfx/trunk_blast_01.wav",
+     "variant": 1,
+     "format": "wav",
+     "bits": 16,
+     "channels": 1,
+     "loop": null,
+     "frames": 13978,
+     "frames_added": 0,
+     "true_peak_dbtp": -7.7298438272783425,
+     "loudness_lufs": -19.3242723580165,
+     "loudness_measure": "brief",
+     "bytes": 28000
+    }
+   ],
+   "engine": {
+    "play": "decodeAudioData, then an AudioBufferSourceNode per play",
+    "sources": [
+     "mdn_buffer_source",
+     "mdn_codecs"
+    ]
+   }
+  },
+  {
+   "id": "river_splash",
+   "category": "foley",
+   "use": "one_shot",
+   "channels": 1,
+   "trim_db": -2.0,
+   "notes": "Falling into the Savannah River",
+   "files": [
+    {
+     "path": "sfx/river_splash_01.wav",
+     "variant": 1,
+     "format": "wav",
+     "bits": 16,
+     "channels": 1,
+     "loop": null,
+     "frames": 16385,
+     "frames_added": 0,
+     "true_peak_dbtp": -5.533681906392266,
+     "loudness_lufs": -21.824247199698995,
+     "loudness_measure": "brief",
+     "bytes": 32814
+    }
+   ],
+   "engine": {
+    "play": "decodeAudioData, then an AudioBufferSourceNode per play",
+    "sources": [
+     "mdn_buffer_source",
+     "mdn_codecs"
+    ]
+   }
+  },
+  {
+   "id": "savannah_river_loop",
+   "category": "ambience",
+   "use": "loop",
+   "channels": 1,
+   "trim_db": -12.0,
+   "notes": "Gentle rushing Savannah River and warm desert breeze loop",
+   "files": [
+    {
+     "path": "sfx/savannah_river_loop_01.wav",
+     "variant": 1,
+     "format": "wav",
+     "bits": 16,
+     "channels": 1,
+     "loop": {
+      "start": 0,
+      "end": 288000,
+      "smpl_end": 287999
+     },
+     "frames": 288000,
+     "frames_added": 0,
+     "true_peak_dbtp": -11.17291697733872,
+     "loudness_lufs": -31.824256559884066,
+     "loudness_measure": "integrated",
+     "seam_step": 9.1552734375e-05,
+     "seam_largest_inner_step": 0.034088134765625,
+     "bytes": 576112
+    }
+   ],
+   "engine": {
+    "play": "decodeAudioData, then an AudioBufferSourceNode per play",
+    "sources": [
+     "mdn_buffer_source",
+     "mdn_codecs"
+    ],
+    "loop": "AudioBufferSourceNode.loop = true"
+   },
+   "loop_seconds": 6.0
+  }
+ ],
+ "flags": [],
+ "sources": {
+  "mdn_buffer_source": "MDN Web Docs: AudioBufferSourceNode.loop",
+  "mdn_codecs": "MDN Web Docs: Web audio codec guide"
+ }
+}

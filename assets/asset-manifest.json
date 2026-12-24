@@ -1,0 +1,116 @@
+{
+  "schema_version": 1,
+  "art_direction_brief": "docs/art-direction-brief.md",
+  "assets": [
+    {
+      "id": "kazi-sheet",
+      "role": "Kazi (Recon Scout) 4x4 character sprite sheet (idle, run, jump/air, velocity dash + wall-climb)",
+      "path": "public/assets/sprites/kazi-sheet.png",
+      "status": "in_progress",
+      "technical": {
+        "dimensions": "384x384",
+        "frame_size": "96x96",
+        "alpha": true,
+        "anchor": "bottom-center",
+        "frames": 16,
+        "filtering": "nearest",
+        "max_colors": 64
+      },
+      "visual_locks": [
+        "palette",
+        "silhouette",
+        "proportions",
+        "facing",
+        "light-direction",
+        "baseline"
+      ],
+      "source": {
+        "kind": "generated-and-normalized",
+        "url_or_tool": "image-generator + scripts/normalize_spritesheet.py",
+        "creator": "Savannah Guerillas Pipeline",
+        "created_at": "2026-12-24",
+        "license": "project-owned",
+        "attribution": "Derived from user roster concept docs/reference/characters.jpeg",
+        "prompt_or_source_record": "4x4 pixel-art animation sheet of Kazi (Cheetah Recon Scout) on #FF00FF chroma key, normalized to 64x64 RGBA frames"
+      },
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": false,
+        "technical_checks_passed": true,
+        "approved_by": ""
+      }
+    },
+    {
+      "id": "mosi-sheet",
+      "role": "Mosi (Sapper) 4x4 character sprite sheet",
+      "path": "public/assets/sprites/mosi-sheet.png",
+      "status": "planned",
+      "technical": {
+        "dimensions": "384x384",
+        "frame_size": "96x96",
+        "alpha": true,
+        "anchor": "bottom-center",
+        "frames": 16,
+        "filtering": "nearest",
+        "max_colors": 64
+      },
+      "visual_locks": ["palette", "silhouette", "proportions", "facing", "light-direction", "baseline"],
+      "source": { "kind": "planned", "url_or_tool": "", "creator": "", "created_at": "", "license": "project-owned", "attribution": "", "prompt_or_source_record": "" },
+      "verification": { "native_scale_reviewed": false, "in_engine_reviewed": false, "technical_checks_passed": false, "approved_by": "" }
+    },
+    {
+      "id": "jalia-sheet",
+      "role": "Jalia (Skirmisher) 4x4 character sprite sheet",
+      "path": "public/assets/sprites/jalia-sheet.png",
+      "status": "planned",
+      "technical": {
+        "dimensions": "384x384",
+        "frame_size": "96x96",
+        "alpha": true,
+        "anchor": "bottom-center",
+        "frames": 16,
+        "filtering": "nearest",
+        "max_colors": 64
+      },
+      "visual_locks": ["palette", "silhouette", "proportions", "facing", "light-direction", "baseline"],
+      "source": { "kind": "planned", "url_or_tool": "", "creator": "", "created_at": "", "license": "project-owned", "attribution": "", "prompt_or_source_record": "" },
+      "verification": { "native_scale_reviewed": false, "in_engine_reviewed": false, "technical_checks_passed": false, "approved_by": "" }
+    },
+    {
+      "id": "tembo-sheet",
+      "role": "Tembo (Heavy Breacher) 4x4 character sprite sheet",
+      "path": "public/assets/sprites/tembo-sheet.png",
+      "status": "planned",
+      "technical": {
+        "dimensions": "320x320",
+        "frame_size": "80x80",
+        "alpha": true,
+        "anchor": "bottom-center",
+        "frames": 16,
+        "filtering": "nearest",
+        "max_colors": 64
+      },
+      "visual_locks": ["palette", "silhouette", "proportions", "facing", "light-direction", "baseline"],
+      "source": { "kind": "planned", "url_or_tool": "", "creator": "", "created_at": "", "license": "project-owned", "attribution": "", "prompt_or_source_record": "" },
+      "verification": { "native_scale_reviewed": false, "in_engine_reviewed": false, "technical_checks_passed": false, "approved_by": "" }
+    },
+    {
+      "id": "zola-sheet",
+      "role": "Zola (Shock Trooper) 4x4 character sprite sheet",
+      "path": "public/assets/sprites/zola-sheet.png",
+      "status": "planned",
+      "technical": {
+        "dimensions": "384x384",
+        "frame_size": "96x96",
+        "alpha": true,
+        "anchor": "bottom-center",
+        "frames": 16,
+        "filtering": "nearest",
+        "max_colors": 64
+      },
+      "visual_locks": ["palette", "silhouette", "proportions", "facing", "light-direction", "baseline"],
+      "source": { "kind": "planned", "url_or_tool": "", "creator": "", "created_at": "", "license": "project-owned", "attribution": "", "prompt_or_source_record": "" },
+      "verification": { "native_scale_reviewed": false, "in_engine_reviewed": false, "technical_checks_passed": false, "approved_by": "" }
+    }
+  ]
+}

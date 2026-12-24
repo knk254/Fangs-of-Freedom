@@ -1,0 +1,414 @@
+{
+  "schema": "sound-effects/1",
+  "title": "Savannah Guerillas — Stage 1-1 SFX",
+  "seed": 1996,
+  "variants": 2,
+  "channels": 1,
+  "level": {
+    "mode": "match",
+    "ceiling_dbtp": -1.0,
+    "limit_db": 6.0,
+    "target_lufs": -16.0
+  },
+  "style": {
+    "space": { "size": 0.6, "decay": 0.26, "mix": 0.08 },
+    "tilt_db": -1.0
+  },
+  "sounds": [
+    {
+      "id": "gun_smg",
+      "category": "impact",
+      "trim_db": -2.0,
+      "notes": "Savannah SMG crisp tactical shot",
+      "vary": { "pitch_cents": 45, "cutoff_cents": 120, "gain_db": 1.0 },
+      "layers": [
+        {
+          "source": { "type": "noise", "color": "white" },
+          "start": 0.0,
+          "length": 0.085,
+          "filter": { "type": "bandpass", "cutoff": [[0, 3200], [0.08, 950]], "q": 1.1 },
+          "env": { "attack": 0.001, "hold": 0.006, "decay": 0.078 },
+          "drive": 0.45,
+          "gain_db": 0.0
+        },
+        {
+          "source": { "type": "osc", "wave": "triangle" },
+          "start": 0.0,
+          "length": 0.07,
+          "pitch": [[0, 175], [0.065, 58]],
+          "env": { "attack": 0.001, "decay": 0.069 },
+          "drive": 0.3,
+          "gain_db": -1.0
+        },
+        {
+          "source": { "type": "modal", "material": "steel", "modes": 4, "hardness": 0.85 },
+          "start": 0.004,
+          "length": 0.05,
+          "pitch": 1950,
+          "env": { "attack": 0.001, "decay": 0.049 },
+          "gain_db": -10.0
+        }
+      ]
+    },
+    {
+      "id": "gun_shotgun",
+      "category": "impact",
+      "trim_db": 0.5,
+      "notes": "Breacher Scatter heavy booming shotgun blast",
+      "vary": { "pitch_cents": 35, "cutoff_cents": 90, "gain_db": 1.0 },
+      "layers": [
+        {
+          "source": { "type": "noise", "color": "pink" },
+          "start": 0.0,
+          "length": 0.24,
+          "filter": { "type": "lowpass", "cutoff": [[0, 4800], [0.22, 420]], "q": 0.8 },
+          "env": { "attack": 0.001, "hold": 0.018, "decay": 0.22 },
+          "drive": 0.65,
+          "gain_db": 1.0
+        },
+        {
+          "source": { "type": "osc", "wave": "sine" },
+          "start": 0.0,
+          "length": 0.17,
+          "pitch": [[0, 125], [0.16, 36]],
+          "env": { "attack": 0.001, "hold": 0.012, "decay": 0.157 },
+          "drive": 0.5,
+          "gain_db": 1.5
+        },
+        {
+          "source": { "type": "noise", "color": "white" },
+          "start": 0.0,
+          "length": 0.04,
+          "filter": { "type": "highpass", "cutoff": 1800, "q": 0.7 },
+          "env": { "attack": 0.001, "decay": 0.039 },
+          "gain_db": -2.0
+        }
+      ]
+    },
+    {
+      "id": "jump",
+      "category": "foley",
+      "trim_db": -4.0,
+      "notes": "Snappy platformer leap",
+      "vary": { "pitch_cents": 50, "time_pct": 8 },
+      "layers": [
+        {
+          "source": { "type": "osc", "wave": "triangle" },
+          "start": 0.0,
+          "length": 0.11,
+          "pitch": [[0, 180], [0.105, 420]],
+          "env": { "attack": 0.004, "decay": 0.106 },
+          "gain_db": -2.0
+        },
+        {
+          "source": { "type": "noise", "color": "pink" },
+          "start": 0.0,
+          "length": 0.09,
+          "filter": { "type": "bandpass", "cutoff": [[0, 500], [0.085, 1600]], "q": 1.4 },
+          "env": { "attack": 0.005, "decay": 0.085 },
+          "gain_db": -7.0
+        }
+      ]
+    },
+    {
+      "id": "dash",
+      "category": "foley",
+      "trim_db": -2.5,
+      "notes": "Velocity Dash / Armored Roll air slice",
+      "vary": { "pitch_cents": 40, "cutoff_cents": 100 },
+      "layers": [
+        {
+          "source": { "type": "noise", "color": "pink" },
+          "start": 0.0,
+          "length": 0.18,
+          "filter": { "type": "bandpass", "cutoff": [[0, 420], [0.05, 2400], [0.175, 500]], "q": 1.6 },
+          "env": { "attack": 0.008, "hold": 0.03, "decay": 0.142 },
+          "drive": 0.25,
+          "gain_db": 0.0
+        },
+        {
+          "source": { "type": "osc", "wave": "saw" },
+          "start": 0.0,
+          "length": 0.12,
+          "pitch": [[0, 320], [0.115, 110]],
+          "filter": { "type": "lowpass", "cutoff": 1100, "q": 0.8 },
+          "env": { "attack": 0.003, "decay": 0.117 },
+          "gain_db": -6.0
+        }
+      ]
+    },
+    {
+      "id": "ladder_grab",
+      "category": "foley",
+      "trim_db": -4.0,
+      "notes": "Wooden outpost ladder rung grab",
+      "vary": { "pitch_cents": 70, "gain_db": 1.5 },
+      "layers": [
+        {
+          "source": { "type": "modal", "material": "wood", "modes": 6, "hardness": 0.65 },
+          "start": 0.0,
+          "length": 0.09,
+          "pitch": 420,
+          "env": { "attack": 0.001, "decay": 0.089 },
+          "gain_db": 0.0
+        },
+        {
+          "source": { "type": "noise", "color": "brown" },
+          "start": 0.0,
+          "length": 0.035,
+          "filter": { "type": "bandpass", "cutoff": 900, "q": 1.0 },
+          "env": { "attack": 0.001, "decay": 0.034 },
+          "gain_db": -6.0
+        }
+      ]
+    },
+    {
+      "id": "blood_hit",
+      "category": "impact",
+      "trim_db": -1.5,
+      "notes": "Wet punchy bullet impact on enemy",
+      "vary": { "pitch_cents": 60, "cutoff_cents": 140 },
+      "layers": [
+        {
+          "source": { "type": "osc", "wave": "sine" },
+          "start": 0.0,
+          "length": 0.07,
+          "pitch": [[0, 145], [0.068, 48]],
+          "env": { "attack": 0.001, "decay": 0.069 },
+          "drive": 0.35,
+          "gain_db": 0.0
+        },
+        {
+          "source": { "type": "noise", "color": "pink" },
+          "start": 0.004,
+          "length": 0.09,
+          "filter": { "type": "bandpass", "cutoff": [[0, 2200], [0.085, 650]], "q": 2.2 },
+          "env": { "attack": 0.002, "decay": 0.088 },
+          "gain_db": -2.0
+        }
+      ]
+    },
+    {
+      "id": "gore_kill",
+      "category": "impact",
+      "trim_db": 0.5,
+      "crackle": true,
+      "notes": "Heavy arcade gory enemy obliteration crunch and splat",
+      "vary": { "pitch_cents": 45, "cutoff_cents": 120 },
+      "layers": [
+        {
+          "source": { "type": "osc", "wave": "sine" },
+          "start": 0.0,
+          "length": 0.18,
+          "pitch": [[0, 115], [0.17, 32]],
+          "env": { "attack": 0.001, "hold": 0.015, "decay": 0.164 },
+          "drive": 0.6,
+          "gain_db": 1.0
+        },
+        {
+          "source": { "type": "noise", "color": "pink" },
+          "start": 0.0,
+          "length": 0.24,
+          "filter": { "type": "bandpass", "cutoff": [[0, 2600], [0.1, 900], [0.23, 380]], "q": 1.8 },
+          "env": { "attack": 0.002, "hold": 0.02, "decay": 0.218 },
+          "drive": 0.45,
+          "gain_db": 0.5
+        },
+        {
+          "source": { "type": "drops", "rate": 650, "r_min_mm": 1.2, "r_max_mm": 5.5, "size_slope": 2.2, "depth": 4.0 },
+          "start": 0.015,
+          "length": 0.22,
+          "filter": { "type": "lowpass", "cutoff": 1900, "q": 0.8 },
+          "env": { "attack": 0.005, "decay": 0.215 },
+          "gain_db": -2.0
+        }
+      ]
+    },
+    {
+      "id": "explosion",
+      "category": "impact",
+      "trim_db": 1.5,
+      "crackle": true,
+      "notes": "Fuel barrel, grenade, mortar, and C4 demo charge blast",
+      "vary": { "pitch_cents": 35, "cutoff_cents": 100 },
+      "layers": [
+        {
+          "source": { "type": "noise", "color": "white" },
+          "start": 0.0,
+          "length": 0.09,
+          "filter": { "type": "lowpass", "cutoff": [[0, 6000], [0.085, 1100]], "q": 0.7 },
+          "env": { "attack": 0.001, "hold": 0.015, "decay": 0.074 },
+          "drive": 0.7,
+          "gain_db": 1.0
+        },
+        {
+          "source": { "type": "noise", "color": "brown" },
+          "start": 0.0,
+          "length": 0.65,
+          "filter": { "type": "lowpass", "cutoff": [[0, 950], [0.62, 110]], "q": 0.8 },
+          "env": { "attack": 0.003, "hold": 0.06, "decay": 0.587 },
+          "drive": 0.55,
+          "gain_db": 2.0
+        },
+        {
+          "source": { "type": "osc", "wave": "sine" },
+          "start": 0.0,
+          "length": 0.34,
+          "pitch": [[0, 95], [0.32, 26]],
+          "env": { "attack": 0.002, "hold": 0.025, "decay": 0.313 },
+          "drive": 0.4,
+          "gain_db": 1.0
+        }
+      ]
+    },
+    {
+      "id": "shield_clang",
+      "category": "impact",
+      "trim_db": -1.5,
+      "notes": "Metallic bullet ricochet off Rhino riot shield or Zola Armored Roll",
+      "vary": { "pitch_cents": 80, "gain_db": 1.0 },
+      "layers": [
+        {
+          "source": { "type": "modal", "material": "steel", "modes": 8, "hardness": 0.92, "detune_cents": 15 },
+          "start": 0.0,
+          "length": 0.26,
+          "pitch": 1350,
+          "env": { "attack": 0.001, "decay": 0.259 },
+          "gain_db": 0.0
+        },
+        {
+          "source": { "type": "fm", "ratio": 2.71, "index": [[0, 4.0], [0.12, 0.2]] },
+          "start": 0.0,
+          "length": 0.14,
+          "pitch": [[0, 2600], [0.13, 1450]],
+          "env": { "attack": 0.001, "decay": 0.139 },
+          "gain_db": -5.0
+        }
+      ]
+    },
+    {
+      "id": "token_pickup",
+      "category": "retro",
+      "variants": 1,
+      "trim_db": -2.5,
+      "notes": "Golden Squad Token two-note 16-bit pickup chime",
+      "layers": [
+        {
+          "source": { "type": "chip", "wave": "pulse", "duty": 0.25 },
+          "start": 0.0,
+          "length": 0.07,
+          "pitch": 987.77,
+          "env": [[0, 1], [0.068, 0.15]]
+        },
+        {
+          "source": { "type": "chip", "wave": "pulse", "duty": 0.25 },
+          "start": 0.065,
+          "length": 0.18,
+          "pitch": 1318.51,
+          "env": [[0, 1], [0.175, 0]]
+        }
+      ]
+    },
+    {
+      "id": "hero_switch",
+      "category": "ui",
+      "variants": 1,
+      "trim_db": -3.5,
+      "notes": "Tactical radio chirp when hot-swapping squad members 1-5",
+      "layers": [
+        {
+          "source": { "type": "fm", "ratio": 1.5, "index": [[0, 1.8], [0.08, 0.2]] },
+          "start": 0.0,
+          "length": 0.09,
+          "pitch": [[0, 520], [0.04, 780], [0.088, 1040]],
+          "env": { "attack": 0.001, "decay": 0.089 },
+          "gain_db": 0.0
+        }
+      ]
+    },
+    {
+      "id": "trunk_blast",
+      "category": "impact",
+      "variants": 1,
+      "trim_db": 0.5,
+      "notes": "Tembo pressurized Trunk Blast air-cannon shockwave",
+      "layers": [
+        {
+          "source": { "type": "noise", "color": "pink" },
+          "start": 0.0,
+          "length": 0.34,
+          "filter": { "type": "bandpass", "cutoff": [[0, 1400], [0.1, 600], [0.33, 240]], "q": 1.2 },
+          "env": { "attack": 0.004, "hold": 0.05, "decay": 0.286 },
+          "drive": 0.5,
+          "gain_db": 1.0
+        },
+        {
+          "source": { "type": "osc", "wave": "saw" },
+          "start": 0.0,
+          "length": 0.28,
+          "pitch": [[0, 210], [0.08, 280], [0.27, 78]],
+          "filter": { "type": "lowpass", "cutoff": 900, "q": 1.5 },
+          "env": { "attack": 0.008, "hold": 0.04, "decay": 0.232 },
+          "drive": 0.4,
+          "gain_db": 0.0
+        }
+      ]
+    },
+    {
+      "id": "river_splash",
+      "category": "foley",
+      "variants": 1,
+      "trim_db": -2.0,
+      "notes": "Falling into the Savannah River",
+      "layers": [
+        {
+          "source": { "type": "drops", "rate": 2400, "r_min_mm": 0.8, "r_max_mm": 6.0, "size_slope": 2.4, "depth": 5.0 },
+          "start": 0.0,
+          "length": 0.38,
+          "filter": { "type": "bandpass", "cutoff": 1400, "q": 0.7 },
+          "env": { "attack": 0.004, "hold": 0.04, "decay": 0.336 },
+          "gain_db": 0.0
+        },
+        {
+          "source": { "type": "noise", "color": "pink" },
+          "start": 0.0,
+          "length": 0.26,
+          "filter": { "type": "lowpass", "cutoff": [[0, 2600], [0.25, 450]], "q": 0.8 },
+          "env": { "attack": 0.003, "decay": 0.257 },
+          "gain_db": -3.0
+        }
+      ]
+    },
+    {
+      "id": "savannah_river_loop",
+      "category": "ambience",
+      "use": "loop",
+      "loop": { "seconds": 6 },
+      "variants": 1,
+      "trim_db": -12.0,
+      "style": false,
+      "notes": "Gentle rushing Savannah River and warm desert breeze loop",
+      "layers": [
+        {
+          "source": { "type": "drops", "rate": 1600, "r_min_mm": 0.6, "r_max_mm": 4.2, "size_slope": 2.6, "depth": 7.0 },
+          "start": 0.0,
+          "length": 6.0,
+          "filter": { "type": "bandpass", "cutoff": 1150, "q": 0.6 },
+          "gain_db": -2.0
+        },
+        {
+          "source": { "type": "wind", "band_hz": 240, "turbulence": 0.14, "gust_hz": 0.2 },
+          "start": 0.0,
+          "length": 6.0,
+          "filter": { "type": "lowpass", "cutoff": 900, "q": 0.7 },
+          "gain_db": -6.0
+        }
+      ]
+    }
+  ],
+  "flows": [
+    { "name": "SMG burst into gore kill", "sounds": ["gun_smg", "blood_hit", "gun_smg", "gore_kill"], "gap": 0.05 },
+    { "name": "Ladder chain + token", "sounds": ["ladder_grab", "jump", "dash", "ladder_grab", "token_pickup"], "gap": 0.14 },
+    { "name": "Shield clang then C4 blast", "sounds": ["gun_shotgun", "shield_clang", "dash", "explosion", "gore_kill"], "gap": 0.12 }
+  ]
+}

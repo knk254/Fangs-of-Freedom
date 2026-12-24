@@ -1,0 +1,122 @@
+[
+ {
+  "path": "manifest.json",
+  "bytes": 13463,
+  "sha256": "32a6ab0a4753fd072ac59ce2003a9caf1993ce7edeeb7b022e6650f12f644715"
+ },
+ {
+  "path": "sfx/blood_hit_01.wav",
+  "bytes": 19670,
+  "sha256": "f5767a3b9dc1098990617b7bd8f4919ef2dd2c91b31098873793d2d63f6a3115"
+ },
+ {
+  "path": "sfx/blood_hit_02.wav",
+  "bytes": 19628,
+  "sha256": "16ac9a9add5e290a0b6456bc7c0134077b539b6bc72e855554f8a03b4531f90d"
+ },
+ {
+  "path": "sfx/dash_01.wav",
+  "bytes": 23064,
+  "sha256": "59defd19dc920f3cc62f1576de899f8ced6a1d4b230a5735892e7815cb417c37"
+ },
+ {
+  "path": "sfx/dash_02.wav",
+  "bytes": 23040,
+  "sha256": "db3475a6981f2151c0611af256d25b42d9a8c329e056bd5db43fc067b9c9cf8e"
+ },
+ {
+  "path": "sfx/explosion_01.wav",
+  "bytes": 51206,
+  "sha256": "e4f2e6032b44eec5fbf03a40cac00f637e80345a2df1957f58d9d844a5554f5f"
+ },
+ {
+  "path": "sfx/explosion_02.wav",
+  "bytes": 48752,
+  "sha256": "d83676285e461c91c329307a2182dbdaebe55aa3ea3afe5aeb2921f62aba252d"
+ },
+ {
+  "path": "sfx/gore_kill_01.wav",
+  "bytes": 21918,
+  "sha256": "0e9424ea45b5d5a8cec675f8cd28b3f845199b2088b956aff936bd6d0ab89732"
+ },
+ {
+  "path": "sfx/gore_kill_02.wav",
+  "bytes": 21884,
+  "sha256": "9ddad86f9ff093dbad2fc862aa61d9052376e027accaef68fb866b98e2014d59"
+ },
+ {
+  "path": "sfx/gun_shotgun_01.wav",
+  "bytes": 23086,
+  "sha256": "9f820a184b5e390dfb2c74ac46096aeb2e484eb0fd89a91250243cc8ad9aa3ea"
+ },
+ {
+  "path": "sfx/gun_shotgun_02.wav",
+  "bytes": 23494,
+  "sha256": "edfbf072f8dd7c49d80dabb8a59c4ef88ccafa3ff612bea5561aaa2bba656d78"
+ },
+ {
+  "path": "sfx/gun_smg_01.wav",
+  "bytes": 19066,
+  "sha256": "fb799fd388e7ea86dfeb9ede73e68b9aafc98b3007ed3e0715d3d9c9951be885"
+ },
+ {
+  "path": "sfx/gun_smg_02.wav",
+  "bytes": 19052,
+  "sha256": "3d73c2bae1e35162f21618252e2203618385e20c5935912557137e421c1d55bc"
+ },
+ {
+  "path": "sfx/hero_switch_01.wav",
+  "bytes": 19758,
+  "sha256": "430fd389ac05a103f888c8e3eddf89a7855bed6caed0f85f181b944de8ac32b9"
+ },
+ {
+  "path": "sfx/jump_01.wav",
+  "bytes": 18724,
+  "sha256": "8e8133bb75d993f6fdcd8a136e29eca9636cf18e5450fb11ca6f53859702d1d3"
+ },
+ {
+  "path": "sfx/jump_02.wav",
+  "bytes": 18770,
+  "sha256": "0e790e40290e0c6f4fc024affdfcdc3758dfde2ba2f578e9d3891db40e73ab63"
+ },
+ {
+  "path": "sfx/ladder_grab_01.wav",
+  "bytes": 18912,
+  "sha256": "114677715a9f450e54135324b1ba0424876c30bdf6410c426db624db13bee564"
+ },
+ {
+  "path": "sfx/ladder_grab_02.wav",
+  "bytes": 18938,
+  "sha256": "360b46a6060e044eb2f0622bb545cbb0d675a680dbd71976c6788cf9e6303f37"
+ },
+ {
+  "path": "sfx/river_splash_01.wav",
+  "bytes": 32814,
+  "sha256": "587a37e8424ea07c3edab149fe2b3c3ecdfe077d2bd6e81d1aa06336490d6fa0"
+ },
+ {
+  "path": "sfx/savannah_river_loop_01.wav",
+  "bytes": 576112,
+  "sha256": "80151d4bfff546583252d0f70a7f63608b01eca51a84e0256844b444fbd7015b"
+ },
+ {
+  "path": "sfx/shield_clang_01.wav",
+  "bytes": 17828,
+  "sha256": "46b5270ca5184274bce4e8323088b09bf1f41f2f95b97c93aaa461dee28dafe4"
+ },
+ {
+  "path": "sfx/shield_clang_02.wav",
+  "bytes": 17814,
+  "sha256": "171896143eeab6bddfe816a70f3acbcaf74240b28f255b8a5a347fae2e5be645"
+ },
+ {
+  "path": "sfx/token_pickup_01.wav",
+  "bytes": 35204,
+  "sha256": "cf59a6cc98f361c7e662cb6daa7cd39e0d919470a0952f23ade899cb0ce8bcda"
+ },
+ {
+  "path": "sfx/trunk_blast_01.wav",
+  "bytes": 28000,
+  "sha256": "a14e12d01886fb48cee49a9487fb01173f3df28b67b5211c1740b5a31287f297"
+ }
+]
