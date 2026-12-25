@@ -31,62 +31,30 @@ const SFX_VARIANTS: Record<SfxId, readonly string[]> = {
   river_splash: ['river_splash_01'],
 };
 
-const RIVER_LOOP_KEY = 'savannah_river_loop_01';
-
 export function preloadAllSfx(scene: Phaser.Scene): void {
   for (const keys of Object.values(SFX_VARIANTS)) {
     for (const k of keys) {
       scene.load.audio(k, `assets/sfx/sfx/${k}.wav`);
     }
   }
-  scene.load.audio(RIVER_LOOP_KEY, `assets/sfx/sfx/${RIVER_LOOP_KEY}.wav`);
 }
 
 export class SfxManager {
   private scene: Phaser.Scene;
-  private riverAmbience: Phaser.Sound.BaseSound | null = null;
   private muted = false;
 
   constructor(scene: Phaser.Scene) {
     this.scene = scene;
   }
 
-  public play(id: SfxId, volume = 0.72, detuneRange = 35): void {
+  public play(id: SfxId, volume = 0.72, detuneRange = 35, detuneOffset = 0): void {
     if (this.muted) return;
     const keys = SFX_VARIANTS[id];
     const key = keys[Math.floor(Math.random() * keys.length)];
     if (!this.scene.cache.audio.exists(key)) return;
-    const detune = detuneRange > 0 ? Phaser.Math.Between(-detuneRange, detuneRange) : 0;
+    const detune =
+      detuneOffset + (detuneRange > 0 ? Phaser.Math.Between(-detuneRange, detuneRange) : 0);
     this.scene.sound.play(key, { volume, detune });
-  }
-
-  public startRiverAmbience(): void {
-    if (this.riverAmbience || !this.scene.cache.audio.exists(RIVER_LOOP_KEY)) return;
-    this.riverAmbience = this.scene.sound.add(RIVER_LOOP_KEY, {
-      loop: true,
-      volume: 0.14,
-    });
-    if (!this.scene.sound.locked) {
-      this.riverAmbience.play();
-    } else {
-      this.scene.sound.once(Phaser.Sound.Events.UNLOCKED, () => {
-        if (this.riverAmbience && !this.riverAmbience.isPlaying) {
-          this.riverAmbience.play();
-        }
-      });
-    }
-  }
-
-  /** Modulates Savannah River loop loudness by player distance to the gorge center. */
-  public updateRiverProximity(playerX: number, riverCenterX: number): void {
-    if (!this.riverAmbience || !('setVolume' in this.riverAmbience)) return;
-    if (this.muted) {
-      (this.riverAmbience as Phaser.Sound.WebAudioSound).setVolume(0);
-      return;
-    }
-    const dist = Math.abs(playerX - riverCenterX);
-    const prox = Phaser.Math.Clamp(1 - dist / 950, 0.18, 1);
-    (this.riverAmbience as Phaser.Sound.WebAudioSound).setVolume(0.28 * prox);
   }
 
   public toggleMute(): boolean {
@@ -96,10 +64,6 @@ export class SfxManager {
   }
 
   public destroy(): void {
-    if (this.riverAmbience) {
-      this.riverAmbience.stop();
-      this.riverAmbience.destroy();
-      this.riverAmbience = null;
-    }
+    // No persistent looping ambience to tear down
   }
 }

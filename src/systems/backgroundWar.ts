@@ -17,7 +17,8 @@ interface BgStructure {
 
 interface BgSoldier {
   faction: 'rebel' | 'regime';
-  sprite: Phaser.GameObjects.Image;
+  role: 'rifle' | 'heavy' | 'grenadier';
+  sprite: Phaser.GameObjects.Sprite;
   baseX: number;
   targetX: number;
   baseY: number;
@@ -25,50 +26,144 @@ interface BgSoldier {
   alive: boolean;
   respawnTimer: number;
   fireTimer: number;
+  grenadeTimer: number;
   moveTimer: number;
   stridePhase: number;
   crouching: boolean;
+  charging: boolean;
 }
 
 const MID_SCROLL = 0.52;
 const MID_GROUND_Y = 422;
 
 /**
- * Generates midground silhouette textures for the background civil war
- * (Rebel & Regime soldiers, timber planks, embers, shell contrails).
+ * Generates animated 2-frame midground fighter spritesheets & warfront props
+ * (Rebel Riflemen, Rebel Grenadiers, Regime Troopers, Regime Shield-Heavies, battle banners, sandbags).
  */
 export function generateBackgroundWarTextures(scene: Phaser.Scene): void {
-  if (!scene.textures.exists('bg-soldier-rebel')) {
+  const make2FrameSoldier = (
+    key: string,
+    drawFrame: (ctx: CanvasRenderingContext2D, ox: number, stride: number) => void,
+  ) => {
+    if (scene.textures.exists(key)) return;
+    const fw = 20;
+    const fh = 26;
+    const tex = scene.textures.createCanvas(key, fw * 2, fh);
+    if (!tex) return;
+    const ctx = tex.getContext();
+    ctx.imageSmoothingEnabled = false;
+    drawFrame(ctx, 0, 0);
+    drawFrame(ctx, fw, 1);
+    tex.add(0, 0, 0, 0, fw, fh);
+    tex.add(1, 0, fw, 0, fw, fh);
+    tex.refresh();
+    if (!scene.anims.exists(`${key}-run`)) {
+      scene.anims.create({
+        key: `${key}-run`,
+        frames: [
+          { key, frame: 0 },
+          { key, frame: 1 },
+        ],
+        frameRate: 8,
+        repeat: -1,
+      });
+    }
+  };
+
+  // Rebel Guerilla Fighter (facing right, olive bandana + savannah ochre + rifle)
+  make2FrameSoldier('bg-rebel-sheet', (ctx, ox, stride) => {
+    // Head + ears + olive bandana
+    ctx.fillStyle = '#c98838';
+    ctx.fillRect(ox + 6, 3, 6, 5);
+    ctx.fillStyle = '#5d6e3a';
+    ctx.fillRect(ox + 5, 2, 7, 2);
+    ctx.fillRect(ox + 3, 3, 2, 2); // Bandana tail
+    // Torso
+    ctx.fillStyle = '#7c542e';
+    ctx.fillRect(ox + 5, 8, 7, 9);
+    ctx.fillStyle = '#e8a846';
+    ctx.fillRect(ox + 6, 10, 5, 2); // Bandolier
+    // Animated legs
+    ctx.fillStyle = '#241812';
+    if (stride === 0) {
+      ctx.fillRect(ox + 4, 17, 3, 8);
+      ctx.fillRect(ox + 10, 17, 3, 8);
+    } else {
+      ctx.fillRect(ox + 6, 17, 3, 8);
+      ctx.fillRect(ox + 8, 16, 3, 7);
+    }
+    // Rifle pointing right
+    ctx.fillStyle = '#181412';
+    ctx.fillRect(ox + 9, 10, 10, 2);
+    ctx.fillStyle = '#8899a6';
+    ctx.fillRect(ox + 11, 10, 7, 1);
+  });
+
+  // Regime Mercenary Trooper (facing left, helmet + glowing crimson visor + dark rifle)
+  make2FrameSoldier('bg-regime-sheet', (ctx, ox, stride) => {
+    ctx.fillStyle = '#22262e';
+    ctx.fillRect(ox + 7, 2, 7, 6);
+    ctx.fillStyle = '#e83b3b';
+    ctx.fillRect(ox + 7, 4, 4, 2); // Crimson visor
+    ctx.fillStyle = '#333b47';
+    ctx.fillRect(ox + 7, 8, 7, 9);
+    ctx.fillStyle = '#16181e';
+    if (stride === 0) {
+      ctx.fillRect(ox + 6, 17, 3, 8);
+      ctx.fillRect(ox + 12, 17, 3, 8);
+    } else {
+      ctx.fillRect(ox + 8, 16, 3, 7);
+      ctx.fillRect(ox + 10, 17, 3, 8);
+    }
+    // Rifle pointing left
+    ctx.fillStyle = '#14161a';
+    ctx.fillRect(ox + 1, 10, 10, 2);
+  });
+
+  // Regime Heavy Shield-Trooper (facing left, broad armor + tall riot shield)
+  make2FrameSoldier('bg-regime-heavy-sheet', (ctx, ox, stride) => {
+    ctx.fillStyle = '#262b33';
+    ctx.fillRect(ox + 8, 2, 8, 6);
+    ctx.fillStyle = '#ff4d4d';
+    ctx.fillRect(ox + 8, 4, 4, 2);
+    ctx.fillStyle = '#3d4654';
+    ctx.fillRect(ox + 7, 8, 10, 10);
+    // Tall steel riot shield on front (left side)
+    ctx.fillStyle = '#1a1d24';
+    ctx.fillRect(ox + 2, 5, 5, 16);
+    ctx.fillStyle = '#7c8a96';
+    ctx.fillRect(ox + 3, 6, 3, 14);
+    ctx.fillStyle = '#16181e';
+    if (stride === 0) {
+      ctx.fillRect(ox + 7, 18, 4, 7);
+      ctx.fillRect(ox + 13, 18, 4, 7);
+    } else {
+      ctx.fillRect(ox + 9, 18, 4, 7);
+      ctx.fillRect(ox + 12, 17, 4, 7);
+    }
+  });
+
+  if (!scene.textures.exists('bg-banner-rebel')) {
     const g = scene.add.graphics();
-    // Silhouette rebel soldier facing right (16x22)
-    g.fillStyle(0x2b1d14, 1);
-    g.fillRect(5, 1, 6, 5);   // Head
+    g.fillStyle(0x2b180e, 1);
+    g.fillRect(2, 0, 3, 36);
     g.fillStyle(0x5d6e3a, 1);
-    g.fillRect(5, 1, 6, 2);   // Olive headband/cap
-    g.fillStyle(0x7c542e, 1);
-    g.fillRect(4, 6, 7, 8);   // Ochre/olive torso
-    g.fillStyle(0x241812, 1);
-    g.fillRect(4, 14, 3, 8);  // Back leg
-    g.fillRect(8, 14, 3, 8);  // Front leg
-    g.fillRect(8, 8, 8, 2);   // Rifle barrel pointing right
-    g.generateTexture('bg-soldier-rebel', 16, 22);
+    g.fillRect(5, 2, 18, 11);
+    g.fillStyle(0xe8a846, 1);
+    g.fillRect(8, 5, 10, 5);
+    g.generateTexture('bg-banner-rebel', 24, 36);
     g.destroy();
   }
 
-  if (!scene.textures.exists('bg-soldier-regime')) {
+  if (!scene.textures.exists('bg-banner-regime')) {
     const g = scene.add.graphics();
-    // Silhouette regime trooper facing left (16x22)
-    g.fillStyle(0x1c1e24, 1);
-    g.fillRect(5, 1, 6, 5);   // Steel helmet
-    g.fillStyle(0xc9322c, 1);
-    g.fillRect(5, 3, 3, 2);   // Crimson visor facing left
-    g.fillStyle(0x2f3540, 1);
-    g.fillRect(5, 6, 7, 8);   // Dark armor torso
     g.fillStyle(0x181a20, 1);
-    g.fillRect(5, 14, 3, 8);
-    g.fillRect(9, 14, 3, 8);
-    g.fillRect(0, 8, 8, 2);   // Rifle barrel pointing left
-    g.generateTexture('bg-soldier-regime', 16, 22);
+    g.fillRect(19, 0, 3, 36);
+    g.fillStyle(0x8f1117, 1);
+    g.fillRect(1, 2, 18, 11);
+    g.fillStyle(0x181a20, 1);
+    g.fillRect(6, 5, 8, 5);
+    g.generateTexture('bg-banner-regime', 24, 36);
     g.destroy();
   }
 
@@ -147,45 +242,93 @@ export class BackgroundWarSystem {
   }
 
   private spawnOpposingSquads(): void {
-    // Pair up Rebel (left) vs Regime (right) skirmish pockets across the midground front
+    // Pair up Rebel (left) vs Regime (right) skirmish pockets with sandbag cover & battle banners!
     const battleZones = [340, 880, 1420, 1740];
     for (const centerX of battleZones) {
-      // 2 Rebels on the left side of each skirmish
-      for (let i = 0; i < 2; i++) {
-        const sx = centerX - 110 - i * 48;
-        this.addSoldier('rebel', sx, MID_GROUND_Y - 1);
-      }
-      // 2 Regime troopers on the right side of each skirmish
-      for (let i = 0; i < 2; i++) {
-        const sx = centerX + 110 + i * 48;
-        this.addSoldier('regime', sx, MID_GROUND_Y - 1);
-      }
+      // Midground cover sandbags + fluttering faction banners
+      this.scene.add
+        .image(centerX - 92, MID_GROUND_Y, 'prop-sandbags')
+        .setOrigin(0.5, 1)
+        .setScale(0.68)
+        .setScrollFactor(MID_SCROLL, 0)
+        .setDepth(2.75)
+        .setTint(0xc8a484);
+      this.scene.add
+        .image(centerX + 92, MID_GROUND_Y, 'prop-sandbags')
+        .setOrigin(0.5, 1)
+        .setScale(0.68)
+        .setScrollFactor(MID_SCROLL, 0)
+        .setDepth(2.75)
+        .setTint(0xb8967a);
+
+      const rebelFlag = this.scene.add
+        .image(centerX - 154, MID_GROUND_Y, 'bg-banner-rebel')
+        .setOrigin(0.5, 1)
+        .setScrollFactor(MID_SCROLL, 0)
+        .setDepth(2.7);
+      const regimeFlag = this.scene.add
+        .image(centerX + 154, MID_GROUND_Y, 'bg-banner-regime')
+        .setOrigin(0.5, 1)
+        .setScrollFactor(MID_SCROLL, 0)
+        .setDepth(2.7);
+      this.scene.tweens.add({
+        targets: [rebelFlag, regimeFlag],
+        scaleX: 0.88,
+        duration: 520,
+        yoyo: true,
+        repeat: -1,
+        ease: 'Sine.easeInOut',
+      });
+
+      // 3 Rebels on the left side (2 riflemen + 1 grenadier)
+      this.addSoldier('rebel', 'rifle', centerX - 104, MID_GROUND_Y - 1);
+      this.addSoldier('rebel', 'grenadier', centerX - 142, MID_GROUND_Y - 1);
+      this.addSoldier('rebel', 'rifle', centerX - 178, MID_GROUND_Y - 1);
+
+      // 3 Regime troopers on the right side (1 heavy shield + 1 rifle + 1 grenadier)
+      this.addSoldier('regime', 'heavy', centerX + 100, MID_GROUND_Y - 1);
+      this.addSoldier('regime', 'rifle', centerX + 140, MID_GROUND_Y - 1);
+      this.addSoldier('regime', 'grenadier', centerX + 178, MID_GROUND_Y - 1);
     }
   }
 
-  private addSoldier(faction: 'rebel' | 'regime', x: number, y: number): void {
-    const tex = faction === 'rebel' ? 'bg-soldier-rebel' : 'bg-soldier-regime';
+  private addSoldier(
+    faction: 'rebel' | 'regime',
+    role: 'rifle' | 'heavy' | 'grenadier',
+    x: number,
+    y: number,
+  ): void {
+    const tex =
+      faction === 'rebel'
+        ? 'bg-rebel-sheet'
+        : role === 'heavy'
+          ? 'bg-regime-heavy-sheet'
+          : 'bg-regime-sheet';
     const sprite = this.scene.add
-      .image(x, y, tex)
+      .sprite(x, y, tex, 0)
       .setOrigin(0.5, 1)
-      .setScale(1.05)
+      .setScale(role === 'heavy' ? 1.15 : 1.08)
       .setScrollFactor(MID_SCROLL, 0)
-      .setDepth(2.8)
-      .setAlpha(0.92);
+      .setDepth(2.85)
+      .setAlpha(0.95);
+    sprite.play(`${tex}-run`);
 
     this.soldiers.push({
       faction,
+      role,
       sprite,
       baseX: x,
       targetX: x,
       baseY: y,
-      hp: 2,
+      hp: role === 'heavy' ? 4 : 2,
       alive: true,
       respawnTimer: 0,
-      fireTimer: Phaser.Math.FloatBetween(0.4, 1.8),
-      moveTimer: Phaser.Math.FloatBetween(0.8, 2.4),
+      fireTimer: Phaser.Math.FloatBetween(0.35, 1.5),
+      grenadeTimer: Phaser.Math.FloatBetween(2.6, 5.2),
+      moveTimer: Phaser.Math.FloatBetween(0.8, 2.2),
       stridePhase: Math.random() * Math.PI * 2,
       crouching: false,
+      charging: false,
     });
   }
 
@@ -471,53 +614,124 @@ export class BackgroundWarSystem {
       if (!s.alive) {
         s.respawnTimer -= dt;
         if (s.respawnTimer <= 0) {
-          // Reinforcements jog in from the flank
+          // Reinforcements sprint in from the flank
           s.alive = true;
-          s.hp = 2;
+          s.hp = s.role === 'heavy' ? 4 : 2;
           s.crouching = false;
-          const flankOffset = s.faction === 'rebel' ? -90 : 90;
+          s.charging = false;
+          const flankOffset = s.faction === 'rebel' ? -96 : 96;
+          const sc = s.role === 'heavy' ? 1.15 : 1.08;
           s.sprite
             .setPosition(s.baseX + flankOffset, s.baseY)
             .setAngle(0)
-            .setAlpha(0.92)
-            .setScale(1.05)
+            .setAlpha(0.95)
+            .setScale(sc)
             .setVisible(true);
-          s.targetX = s.baseX + Phaser.Math.Between(-26, 26);
+          s.targetX = s.baseX + Phaser.Math.Between(-28, 28);
         }
         continue;
       }
 
-      // Reposition between cover spots
+      // Reposition between cover spots or launch a bold forward skirmish rush!
       s.moveTimer -= dt;
       if (s.moveTimer <= 0) {
-        s.moveTimer = Phaser.Math.FloatBetween(1.4, 3.2);
-        s.crouching = Math.random() < 0.45;
-        if (!s.crouching) {
+        s.moveTimer = Phaser.Math.FloatBetween(1.2, 2.8);
+        const roll = Math.random();
+        s.crouching = roll < 0.38;
+        s.charging = !s.crouching && roll > 0.78;
+        if (s.charging) {
+          const advanceDir = s.faction === 'rebel' ? 1 : -1;
+          s.targetX = s.baseX + advanceDir * Phaser.Math.Between(36, 72);
+        } else if (!s.crouching) {
           s.targetX = s.baseX + Phaser.Math.Between(-42, 42);
         }
       }
 
       const dx = s.targetX - s.sprite.x;
+      const baseScale = s.role === 'heavy' ? 1.15 : 1.08;
       if (Math.abs(dx) > 3 && !s.crouching) {
-        const step = Math.sign(dx) * 44 * dt;
+        const speed = s.charging ? 68 : 48;
+        const step = Math.sign(dx) * speed * dt;
         s.sprite.x += step;
-        s.stridePhase += dt * 13;
-        // Lively bobbing sprint stride
-        s.sprite.y = s.baseY - Math.abs(Math.sin(s.stridePhase)) * 3;
-        s.sprite.setScale(1.05, 1.05);
+        s.stridePhase += dt * (s.charging ? 16 : 12);
+        s.sprite.y = s.baseY - Math.abs(Math.sin(s.stridePhase)) * 2.8;
+        s.sprite.setScale(baseScale, baseScale);
+        if (!s.sprite.anims.isPlaying) {
+          s.sprite.play(`${s.sprite.texture.key}-run`, true);
+        }
       } else {
         s.sprite.y = s.baseY;
+        s.sprite.anims.stop();
+        s.sprite.setFrame(0);
         // Kneel/crouch silhouette when taking cover & firing
-        s.sprite.setScale(1.08, s.crouching ? 0.78 : 1.05);
+        s.sprite.setScale(baseScale * 1.04, s.crouching ? baseScale * 0.78 : baseScale);
       }
 
       // Fire realistic tracer bursts at the opposing faction!
       s.fireTimer -= dt;
       if (s.fireTimer <= 0) {
-        s.fireTimer = Phaser.Math.FloatBetween(0.7, 1.9);
+        s.fireTimer = Phaser.Math.FloatBetween(0.65, 1.75);
         this.fireBackgroundBurst(s);
       }
+
+      // Grenadiers lob arcing midground grenades across the skirmish line!
+      if (s.role === 'grenadier') {
+        s.grenadeTimer -= dt;
+        if (s.grenadeTimer <= 0) {
+          s.grenadeTimer = Phaser.Math.FloatBetween(3.8, 6.4);
+          this.tossBackgroundGrenade(s);
+        }
+      }
     }
+  }
+
+  private tossBackgroundGrenade(thrower: BgSoldier): void {
+    const dir = thrower.faction === 'rebel' ? 1 : -1;
+    const startX = thrower.sprite.x + dir * 6;
+    const startY = thrower.sprite.y - 16;
+    const targetX = startX + dir * Phaser.Math.Between(140, 220);
+
+    const gren = this.scene.add
+      .circle(startX, startY, 2.5, thrower.faction === 'rebel' ? 0xf6c95e : 0xff5947, 1)
+      .setScrollFactor(MID_SCROLL, 0)
+      .setDepth(2.92);
+
+    this.scene.tweens.add({
+      targets: gren,
+      x: (startX + targetX) * 0.5,
+      y: startY - Phaser.Math.Between(36, 56),
+      duration: 280,
+      ease: 'Quad.easeOut',
+      onComplete: () => {
+        this.scene.tweens.add({
+          targets: gren,
+          x: targetX,
+          y: MID_GROUND_Y - 4,
+          duration: 280,
+          ease: 'Quad.easeIn',
+          onComplete: () => {
+            gren.destroy();
+            const pop = this.scene.add
+              .circle(targetX, MID_GROUND_Y - 8, 8, 0xff8c2e, 0.85)
+              .setScrollFactor(MID_SCROLL, 0)
+              .setDepth(2.95);
+            this.scene.tweens.add({
+              targets: pop,
+              scale: 2.6,
+              alpha: 0,
+              duration: 220,
+              onComplete: () => pop.destroy(),
+            });
+            this.spawnMidgroundSmoke(targetX, MID_GROUND_Y - 10, 1, 0.65);
+            for (const o of this.soldiers) {
+              if (o.alive && o.faction !== thrower.faction && Math.abs(o.sprite.x - targetX) < 34) {
+                this.downSoldier(o, dir);
+              }
+            }
+          },
+        });
+      },
+    });
   }
 
   private fireBackgroundBurst(shooter: BgSoldier): void {

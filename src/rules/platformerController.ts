@@ -6,6 +6,7 @@ export type AnimState =
   | 'jump_rise'
   | 'jump_apex'
   | 'fall'
+  | 'glide'
   | 'dash'
   | 'wall_slide'
   | 'wall_climb'
@@ -265,11 +266,23 @@ export function stepPlatformerController(
   }
 
   // --- HORIZONTAL MOVEMENT ---
+  const willGlide = cfg.glideFallSpeed > 0 && !contacts.onFloor && input.jumpHeld && state.vy > 0;
   if (state.wallLockTimer <= 0) {
-    const targetVx = input.moveX * cfg.runSpeed;
-    const baseAccel = input.moveX !== 0 ? cfg.groundAccel : cfg.groundDecel;
-    const accel = contacts.onFloor ? baseAccel : baseAccel * cfg.airControl;
-    state.vx = approach(state.vx, targetVx, accel * dt);
+    if (willGlide) {
+      // Soaring thermal boost while gliding: faster horizontal cruise & gentle momentum carry
+      if (input.moveX !== 0) {
+        const glideSpeed = cfg.runSpeed * 1.24;
+        state.vx = approach(state.vx, input.moveX * glideSpeed, cfg.groundAccel * 0.9 * dt);
+      } else {
+        // Low drag in glide so Jalia sails smoothly across gaps
+        state.vx = approach(state.vx, 0, cfg.groundDecel * 0.22 * dt);
+      }
+    } else {
+      const targetVx = input.moveX * cfg.runSpeed;
+      const baseAccel = input.moveX !== 0 ? cfg.groundAccel : cfg.groundDecel;
+      const accel = contacts.onFloor ? baseAccel : baseAccel * cfg.airControl;
+      state.vx = approach(state.vx, targetVx, accel * dt);
+    }
   }
 
   // Detect wall contact for Kazi's wall-climb / wall-slide
@@ -299,10 +312,11 @@ export function stepPlatformerController(
       state.jumpBufferTimer = 0;
       events.wallJumped = true;
     } else if (!contacts.onFloor && state.airJumpsLeft > 0) {
-      // Jalia's high Double-Jump!
+      // Jalia's buoyant multi-wing-flap climb! (Reaches high aerial enemies like the Vulture!)
       state.airJumpsLeft -= 1;
-      state.vy = -cfg.jumpSpeed * 0.92;
+      state.vy = -cfg.jumpSpeed * 0.88;
       state.jumpBufferTimer = 0;
+      state.isGliding = false;
       events.jumped = true;
     }
   }
@@ -327,7 +341,7 @@ export function stepPlatformerController(
     }
   }
 
-  // Gravity with apex hang, faster fall, and Jalia's Talon Flutter-Glide!
+  // Gravity with apex hang, faster fall, and Jalia's buoyant Talon Flutter-Glide!
   state.isGliding = false;
   if (!onWallClimb && !onWallSlide) {
     let g = state.vy < 0 ? cfg.riseGravity : cfg.fallGravity;
@@ -337,6 +351,7 @@ export function stepPlatformerController(
     let maxFall = cfg.maxFallSpeed;
     if (cfg.glideFallSpeed > 0 && !contacts.onFloor && input.jumpHeld && state.vy > 0) {
       maxFall = cfg.glideFallSpeed;
+      g *= 0.28;
       state.isGliding = true;
     }
     state.vy = Math.min(state.vy + g * dt, maxFall);
@@ -347,6 +362,8 @@ export function stepPlatformerController(
     state.anim = 'wall_climb';
   } else if (onWallSlide) {
     state.anim = 'wall_slide';
+  } else if (state.isGliding) {
+    state.anim = 'glide';
   } else if (!contacts.onFloor) {
     if (state.vy < -cfg.apexHangThreshold) {
       state.anim = 'jump_rise';

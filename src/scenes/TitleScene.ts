@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { ROSTER } from '../characters/roster.ts';
+import { SavannahMusicEngine } from '../systems/savannahMusic.ts';
 import { SfxManager } from '../systems/sfxManager.ts';
 
 const PIXEL_FONT = '"Press Start 2P", ui-monospace, Consolas, monospace';
@@ -8,6 +9,7 @@ type MenuPanel = 'main' | 'options' | 'controls';
 
 export default class TitleScene extends Phaser.Scene {
   private sfx!: SfxManager;
+  private music!: SavannahMusicEngine;
   private bgMesas!: Phaser.GameObjects.TileSprite;
   private bgMidground!: Phaser.GameObjects.TileSprite;
   private panel: MenuPanel = 'main';
@@ -54,7 +56,21 @@ export default class TitleScene extends Phaser.Scene {
 
   create(): void {
     this.sfx = new SfxManager(this);
-    this.sound.mute = !Boolean(this.registry.get('optSound'));
+    const soundOn = Boolean(this.registry.get('optSound'));
+    this.sound.mute = !soundOn;
+    this.music = new SavannahMusicEngine(this, 'menu');
+    this.music.setMuted(!soundOn);
+    this.music.start();
+    const onSoundChanged = (_p: unknown, val: boolean) => {
+      this.sound.mute = !Boolean(val);
+      this.music.setMuted(!Boolean(val));
+    };
+    this.registry.events.on('changedata-optSound', onSoundChanged);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      this.registry.events.off('changedata-optSound', onSoundChanged);
+      this.sfx.destroy();
+      this.music.destroy();
+    });
 
     this.drawAnimatedBackdrop();
     this.drawTitleLogo();
@@ -293,27 +309,28 @@ export default class TitleScene extends Phaser.Scene {
     const lines = [
       'A / D or ARROWS    MOVE',
       'SPACE / W          JUMP & CLIMB',
-      'J / F / CLICK      KNIFE CHOP (OR FIRE GUN)',
+      'J / F / CLICK      MELEE COMBO (OR FIRE GUN)',
+      'V / C / R-CLICK    HERO CHAIN ATTACK',
       'SHIFT / X / K      SQUAD SIGNATURE ABILITY',
       '1 - 5              HOT-SWAP SQUAD HERO',
       'G / Q              TOGGLE GUNS / SWAP GUN',
       'M / ESC            MUTE AUDIO / PAUSE MENU',
     ];
     const body = this.add
-      .text(248, 232, lines.join('\n\n'), {
+      .text(248, 224, lines.join('\n\n'), {
         fontFamily: PIXEL_FONT,
         fontSize: '9px',
         color: '#e8dcc8',
-        lineSpacing: 4,
+        lineSpacing: 1,
       })
       .setOrigin(0, 0);
 
     const backBg = this.add
-      .rectangle(480, 420, 200, 30, 0x2f3b26, 1)
+      .rectangle(480, 426, 200, 30, 0x2f3b26, 1)
       .setStrokeStyle(2, 0xe8a846)
       .setInteractive({ useHandCursor: true });
     const backLbl = this.add
-      .text(480, 420, 'BACK', {
+      .text(480, 426, 'BACK', {
         fontFamily: PIXEL_FONT,
         fontSize: '11px',
         color: '#f6d58e',

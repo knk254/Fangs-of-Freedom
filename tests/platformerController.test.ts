@@ -190,9 +190,29 @@ test('Jalia can double-jump in mid-air and flutter-glide slowly while holding ju
   );
   assert.equal(j2.jumped, true);
 
-  // While falling and holding jump, Jalia's fall speed caps at glideFallSpeed
+  // While falling and holding jump, Jalia's fall speed caps at buoyant glideFallSpeed with glide anim + horizontal boost
   s.vy = 200;
-  stepPlatformerController(s, { ...idleInput, jumpHeld: true }, inAir, jalia, DT);
+  stepPlatformerController(s, { ...idleInput, moveX: 1, jumpHeld: true }, inAir, jalia, DT);
   assert.equal(s.isGliding, true);
+  assert.equal(s.anim, 'glide');
   assert.equal(s.vy, jalia.glideFallSpeed);
+  assert.ok(jalia.glideFallSpeed <= 70, 'glide descent should be buoyant and slow');
+
+  // Sustaining glide accelerates horizontally faster than normal runSpeed
+  for (let i = 0; i < 20; i++) {
+    stepPlatformerController(s, { ...idleInput, moveX: 1, jumpHeld: true }, inAir, jalia, DT);
+  }
+  assert.ok(s.vx > jalia.runSpeed, `expected glide boost > ${jalia.runSpeed}, got ${s.vx}`);
+
+  // Jalia still has extra wing-flap climbs to reach high-flying Vultures
+  assert.ok(jalia.maxAirJumps >= 3, 'Jalia should have >= 3 aerial wing-flaps');
+  const flap2 = stepPlatformerController(
+    s,
+    { ...idleInput, jumpPressed: true, jumpHeld: true },
+    inAir,
+    jalia,
+    DT,
+  );
+  assert.equal(flap2.jumped, true);
+  assert.ok(s.vy < -450);
 });

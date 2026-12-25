@@ -1,17 +1,33 @@
 import Phaser from 'phaser';
 import { getCharacterProfile, type CharacterId, type CharacterProfile } from '../characters/roster.ts';
 import {
+  advanceHeroMelee,
+  applyCarcassImpulse,
   applyEnemyDamage,
   computeAimAngle,
   computeArcVelocity,
   computeKeyboardAimAngle,
   computePelletAngles,
   computeShotVelocity,
+  createSliceAndDiceState,
   ENEMY_ARCHETYPES,
+  getHeroMeleeProfile,
+  pickEnemyAttack,
+  pickEnemyQuip,
+  resolveEnemyFacing,
+  stepCarcassBody,
+  stepSliceAndDice,
+  triggerHeroChain,
   WEAPONS,
+  type CarcassBody,
+  type EnemyAttackId,
   type EnemyKind,
   type EnemyState,
+  type MeleeMoveSpec,
+  type SliceAndDiceState,
+  type SliceStrikeEvent,
   type WeaponId,
+  type WeaponMotion,
 } from '../rules/combat.ts';
 import {
   createControllerState,
@@ -27,6 +43,7 @@ import {
 } from '../systems/paletteCycler.ts';
 import { BackgroundWarSystem } from '../systems/backgroundWar.ts';
 import { spawnRandomizedSavannahFlora } from '../systems/savannahFlora.ts';
+import { SavannahMusicEngine } from '../systems/savannahMusic.ts';
 import { SfxManager } from '../systems/sfxManager.ts';
 
 const WORLD_WIDTH = 2880;
@@ -55,6 +72,43 @@ interface EnemyActor {
   attackCounter: number;
   chargeTimer: number;
   dustTimer: number;
+  pendingAttack: EnemyAttackId | null;
+  lastAttack?: EnemyAttackId;
+  leapSlamActive: boolean;
+  wasAirborne: boolean;
+  spottedPlayer: boolean;
+  animLockTimer: number;
+  stepDustTimer: number;
+  diveTimer: number;
+  turnCooldown: number;
+}
+
+interface CorpseFly {
+  sprite: Phaser.GameObjects.Sprite;
+  anchorX: number;
+  anchorY: number;
+  phase: number;
+  freqX: number;
+  freqY: number;
+  radX: number;
+  radY: number;
+  scatterY: number;
+}
+
+interface CarcassActor {
+  sprite: Phaser.GameObjects.Image;
+  body: CarcassBody;
+  bloodTrailTimer: number;
+}
+
+interface FirePatch {
+  x: number;
+  y: number;
+  radius: number;
+  ttl: number;
+  tickTimer: number;
+  graphic: Phaser.GameObjects.Ellipse;
+  core: Phaser.GameObjects.Ellipse;
 }
 
 interface GasCloud {
@@ -77,14 +131,19 @@ export default class TestbedScene extends Phaser.Scene {
   private ctrl!: ControllerState;
   public player!: Phaser.Physics.Arcade.Sprite;
   private gunSprite!: Phaser.GameObjects.Image;
+  private bladeSprite!: Phaser.GameObjects.Image;
+  private glideWind!: Phaser.GameObjects.Image;
+  private glideFeatherTimer = 0;
   private platforms!: Phaser.Physics.Arcade.StaticGroup;
   private ladders: LadderZone[] = [];
   private enemies: EnemyActor[] = [];
   private bgWar!: BackgroundWarSystem;
   private gasClouds: GasCloud[] = [];
+  private firePatches: FirePatch[] = [];
   private barrels: Phaser.Physics.Arcade.Image[] = [];
   private tokens: Phaser.Physics.Arcade.Image[] = [];
-  private gorePieces: Phaser.GameObjects.Image[] = [];
+  private gorePieces: CarcassActor[] = [];
+  private corpseFlies: CorpseFly[] = [];
   private bgMesas!: Phaser.GameObjects.TileSprite;
   private bgMidground!: Phaser.GameObjects.TileSprite;
   private birds: Phaser.GameObjects.Image[] = [];
@@ -95,6 +154,7 @@ export default class TestbedScene extends Phaser.Scene {
   private crosshair!: Phaser.GameObjects.Image;
   private goreDecals!: Phaser.GameObjects.Graphics;
   private sfx!: SfxManager;
+  private music!: SavannahMusicEngine;
   private cycledTextures: CycledTextureBinding[] = [];
 
   // Aiming & hit-stop state
@@ -112,6 +172,9 @@ export default class TestbedScene extends Phaser.Scene {
   private weaponId: WeaponId = 'smg';
   private fireCooldown = 0;
   private meleeCooldown = 0;
+  private sliceState!: SliceAndDiceState;
+  private slicePoseTimer = 0;
+  private rightMouseWasDown = false;
   private gunRecoilX = 0;
   private killCount = 0;
   private totalEnemies = 0;
@@ -142,6 +205,8 @@ export default class TestbedScene extends Phaser.Scene {
   private keyK!: Phaser.Input.Keyboard.Key;
   private keyJ!: Phaser.Input.Keyboard.Key;
   private keyF!: Phaser.Input.Keyboard.Key;
+  private keyV!: Phaser.Input.Keyboard.Key;
+  private keyC!: Phaser.Input.Keyboard.Key;
   private keyQ!: Phaser.Input.Keyboard.Key;
   private keyG!: Phaser.Input.Keyboard.Key;
   private keyP!: Phaser.Input.Keyboard.Key;
@@ -165,15 +230,21 @@ export default class TestbedScene extends Phaser.Scene {
     this.ladders = [];
     this.enemies = [];
     this.gasClouds = [];
+    this.firePatches = [];
     this.barrels = [];
     this.tokens = [];
     this.gorePieces = [];
+    this.corpseFlies = [];
     this.birds = [];
     this.cycledTextures = [];
     this.gunEnabled = Boolean(this.registry.get('optGuns') ?? false);
     this.weaponId = 'smg';
     this.fireCooldown = 0;
     this.meleeCooldown = 0;
+    this.sliceState = createSliceAndDiceState(this.profile.id);
+    this.slicePoseTimer = 0;
+    this.glideFeatherTimer = 0;
+    this.rightMouseWasDown = false;
     this.gunRecoilX = 0;
     this.killCount = 0;
     this.totalEnemies = 0;
@@ -212,8 +283,18 @@ export default class TestbedScene extends Phaser.Scene {
   create(): void {
     this.physics.world.setBounds(0, 0, WORLD_WIDTH, WORLD_HEIGHT);
     this.sfx = new SfxManager(this);
-    this.sfx.startRiverAmbience();
-    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.sfx.destroy());
+    this.music = new SavannahMusicEngine(this);
+    const soundEnabled = Boolean(this.registry.get('optSound') ?? true);
+    this.music.setMuted(!soundEnabled);
+    this.music.start();
+    const onPauseChanged = (_p: unknown, val: boolean) => this.music.setPaused(Boolean(val));
+    this.registry.events.on('changedata-paused', onPauseChanged);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      this.registry.events.off('changedata-paused', onPauseChanged);
+      this.sfx.destroy();
+      this.music.destroy();
+    });
+    this.input.mouse?.disableContextMenu();
     this.initPaletteBindings();
     this.drawSavannahBackdrop();
 
@@ -237,6 +318,18 @@ export default class TestbedScene extends Phaser.Scene {
       .setOrigin(0.25, 0.5)
       .setDepth(11)
       .setVisible(this.gunEnabled);
+
+    this.bladeSprite = this.add
+      .image(this.player.x + 16, this.player.y - 34, getHeroMeleeProfile(this.profile.id).weaponTexture)
+      .setOrigin(0.18, 0.5)
+      .setDepth(15)
+      .setVisible(false);
+
+    this.glideWind = this.add
+      .image(this.player.x, this.player.y - 14, 'glide-wind')
+      .setDepth(9)
+      .setAlpha(0.75)
+      .setVisible(false);
 
     this.aimGraphics = this.add.graphics().setDepth(12);
     this.goreDecals = this.add.graphics().setDepth(8);
@@ -272,7 +365,11 @@ export default class TestbedScene extends Phaser.Scene {
     this.physics.add.overlap(this.player, this.enemyBullets, (_p, bulletObj) => {
       const b = bulletObj as Phaser.Physics.Arcade.Image;
       if (!b.active) return;
-      if (this.profile.id === 'zola' && this.ctrl.dashTimer > 0) {
+      const zolaDeflecting =
+        this.profile.id === 'zola' &&
+        (this.ctrl.dashTimer > 0 ||
+          (this.sliceState.active && getHeroMeleeProfile('zola').chain.deflectsProjectiles));
+      if (zolaDeflecting) {
         // Zola Armored Roll deflects bullets with metallic sparks!
         b.disableBody(true, true);
         this.dodgeCount += 1;
@@ -317,6 +414,8 @@ export default class TestbedScene extends Phaser.Scene {
     this.keyK = kb.addKey(Phaser.Input.Keyboard.KeyCodes.K);
     this.keyJ = kb.addKey(Phaser.Input.Keyboard.KeyCodes.J);
     this.keyF = kb.addKey(Phaser.Input.Keyboard.KeyCodes.F);
+    this.keyV = kb.addKey(Phaser.Input.Keyboard.KeyCodes.V);
+    this.keyC = kb.addKey(Phaser.Input.Keyboard.KeyCodes.C);
     this.keyQ = kb.addKey(Phaser.Input.Keyboard.KeyCodes.Q);
     this.keyG = kb.addKey(Phaser.Input.Keyboard.KeyCodes.G);
     this.keyP = kb.addKey(Phaser.Input.Keyboard.KeyCodes.P);
@@ -600,8 +699,12 @@ export default class TestbedScene extends Phaser.Scene {
       minX: number;
       maxX: number;
     }> = [
-      // Single Hyena Grunt patrolling Level 1
+      // Full Scorched Borderlands enemy squad across Level 1!
       { kind: 'hyena', x: 460, y: FLOOR_Y, minX: 250, maxX: 680 },
+      { kind: 'croc', x: 920, y: FLOOR_Y, minX: 720, maxX: 1140 },
+      { kind: 'vulture', x: 1320, y: FLOOR_Y - 215, minX: 1080, maxX: 1580 },
+      { kind: 'buffalo', x: 1700, y: FLOOR_Y, minX: 1460, maxX: 1960 },
+      { kind: 'rhino', x: 2260, y: FLOOR_Y, minX: 2020, maxX: 2580 },
     ];
 
     this.totalEnemies = configs.length;
@@ -638,7 +741,7 @@ export default class TestbedScene extends Phaser.Scene {
         facing: -1,
         patrolMinX: cfg.minX,
         patrolMaxX: cfg.maxX,
-        fireCooldown: arch.fireCooldown * 0.7 + idx * 0.25,
+        fireCooldown: cfg.kind === 'hyena' ? 0.65 : arch.fireCooldown * 0.7 + idx * 0.25,
         telegraphTimer: 0,
         lungeTimer: 0,
         hitFlashTimer: 0,
@@ -688,6 +791,14 @@ export default class TestbedScene extends Phaser.Scene {
         attackCounter: 0,
         chargeTimer: 0,
         dustTimer: 0,
+        pendingAttack: null,
+        leapSlamActive: false,
+        wasAirborne: false,
+        spottedPlayer: false,
+        animLockTimer: 0,
+        stepDustTimer: 0.25,
+        diveTimer: 0,
+        turnCooldown: 0,
       };
       this.enemies.push(actor);
 
@@ -713,7 +824,8 @@ export default class TestbedScene extends Phaser.Scene {
           }
           return;
         }
-        const dangerousContact = actor.chargeTimer > 0 || actor.state.lungeTimer > 0;
+        const dangerousContact =
+          actor.chargeTimer > 0 || actor.state.lungeTimer > 0 || actor.diveTimer > 0;
         if (!dangerousContact) return;
         if (this.ctrl.dodgeInvulnTimer > 0) {
           this.dodgeCount += 1;
@@ -895,110 +1007,475 @@ export default class TestbedScene extends Phaser.Scene {
       });
     }
 
-    // 2. Persistent Skeletons, Skull, Severed Body Parts, Bones & Coiled Guts strewn across the ground!
-    const persistentParts: Array<{ key: string; scale: number; count: number }> = [
-      { key: 'gore-skull', scale: 1.35, count: 1 },
-      { key: 'gore-ribcage', scale: 1.45, count: 1 },
-      { key: 'gore-bone', scale: 1.25, count: 4 },
-      { key: 'gore-guts', scale: 1.3, count: 4 },
-      { key: 'gore-meat', scale: 1.3, count: 4 },
-      { key: 'gore-gib', scale: 1.2, count: 10 },
+    // 2. Persistent Skeletons, Skull, Severed Body Parts, Bones & Coiled Guts with real 2D bounce/roll/friction physics!
+    const safeGroundY = FLOOR_Y;
+    const persistentParts: Array<{
+      key: string;
+      scale: number;
+      count: number;
+      restitution: number;
+      friction: number;
+    }> = [
+      { key: 'gore-skull', scale: 1.35, count: 1, restitution: 0.48, friction: 0.42 },
+      { key: 'gore-ribcage', scale: 1.45, count: 1, restitution: 0.34, friction: 0.62 },
+      { key: 'gore-bone', scale: 1.25, count: 4, restitution: 0.5, friction: 0.38 },
+      { key: 'gore-guts', scale: 1.3, count: 3, restitution: 0.18, friction: 0.82 },
+      { key: 'gore-meat', scale: 1.3, count: 4, restitution: 0.32, friction: 0.64 },
+      { key: 'gore-gib', scale: 1.2, count: 8, restitution: 0.42, friction: 0.52 },
     ];
 
     for (const part of persistentParts) {
       for (let i = 0; i < part.count; i++) {
-        const piece = this.add
-          .image(x + Phaser.Math.Between(-10, 10), y + Phaser.Math.Between(-16, 8), part.key)
-          .setScale(part.scale * Phaser.Math.FloatBetween(0.88, 1.18))
+        const startX = x + Phaser.Math.Between(-14, 14);
+        const startY = y + Phaser.Math.Between(-16, 10);
+        const sprite = this.add
+          .image(startX, startY, part.key)
+          .setScale(part.scale * Phaser.Math.FloatBetween(0.88, 1.15))
+          .setAngle(Phaser.Math.Between(0, 360))
           .setDepth(15);
-        this.gorePieces.push(piece);
 
-        const dx = exitDir * Phaser.Math.Between(24, 150) + Phaser.Math.Between(-95, 95);
-        const peakY = y - Phaser.Math.Between(36, 128);
-        const landY = groundY - Phaser.Math.Between(3, 8);
-
-        this.tweens.add({
-          targets: piece,
-          x: x + dx * 0.55,
-          y: peakY,
-          angle: Phaser.Math.Between(-360, 360),
-          duration: Phaser.Math.Between(180, 290),
-          ease: 'Quad.easeOut',
-          onComplete: () => {
-            this.tweens.add({
-              targets: piece,
-              x: x + dx,
-              y: landY,
-              angle: piece.angle + Phaser.Math.Between(-240, 240),
-              duration: Phaser.Math.Between(200, 340),
-              ease: 'Bounce.easeOut',
-              onComplete: () => {
-                // Paint a fresh blood stain underneath every landed skeleton/body/guts piece
-                this.goreDecals.fillStyle(0x7a0b10, 0.9);
-                this.goreDecals.fillRect(piece.x - 10, groundY - 4, 20, 4);
-              },
-            });
-          },
-        });
+        const vx = exitDir * Phaser.Math.Between(90, 295) + Phaser.Math.Between(-140, 140);
+        const vy = -Phaser.Math.Between(210, 440);
+        const body: CarcassBody = {
+          x: startX,
+          y: startY,
+          vx,
+          vy,
+          angle: sprite.angle,
+          angVel: Phaser.Math.Between(-560, 560),
+          restitution: part.restitution,
+          friction: part.friction,
+          groundY: safeGroundY - Phaser.Math.Between(3, 8),
+          bounces: 0,
+          resting: false,
+        };
+        this.gorePieces.push({ sprite, body, bloodTrailTimer: 0.05 });
       }
     }
 
-    // 3. Wide persistent crimson blood pool where the Hyena was chopped up
+    // 3. Wide persistent crimson blood pool on the ground beneath the kill
     this.goreDecals.fillStyle(0x5e070b, 0.95);
-    this.goreDecals.fillRect(x - 46, groundY - 5, 92, 6);
+    this.goreDecals.fillRect(x - 46, safeGroundY - 5, 92, 6);
     this.goreDecals.fillStyle(0xa8121a, 0.95);
-    this.goreDecals.fillRect(x - 34, groundY - 6, 68, 4);
+    this.goreDecals.fillRect(x - 34, safeGroundY - 6, 68, 4);
     this.goreDecals.fillStyle(0xd92626, 0.92);
-    this.goreDecals.fillRect(x - 18, groundY - 7, 36, 3);
+    this.goreDecals.fillRect(x - 18, safeGroundY - 7, 36, 3);
+
+    // 4. Spawn buzzing savannah flies orbiting the fresh blood pool & bones!
+    this.spawnCorpseFlies(x, safeGroundY, Phaser.Math.Between(6, 8));
+  }
+
+  private stepCarcasses(dt: number): void {
+    const px = this.player.x;
+    const py = this.player.y;
+    const pvx = this.ctrl.vx;
+
+    for (const piece of this.gorePieces) {
+      if (!piece.sprite.active) continue;
+      const b = piece.body;
+
+      // Running, dashing, or rolling past fallen carcasses kicks them physically!
+      if (
+        Math.abs(pvx) > 125 &&
+        Math.abs(px - b.x) < 26 &&
+        Math.abs(py - b.y) < 30 &&
+        Math.abs(b.vx) < Math.abs(pvx) * 0.65
+      ) {
+        const kickDir = Math.sign(pvx);
+        applyCarcassImpulse(
+          b,
+          kickDir * Phaser.Math.Between(110, 210),
+          -Phaser.Math.Between(85, 165),
+          kickDir * Phaser.Math.Between(220, 420),
+        );
+      }
+
+      const res = stepCarcassBody(b, dt, WORLD_WIDTH);
+      piece.sprite.setPosition(b.x, b.y);
+      piece.sprite.setAngle(b.angle);
+
+      if (res.bounced) {
+        const smearW = Math.min(26, Math.max(10, Math.round(res.impactSpeed * 0.06)));
+        this.goreDecals.fillStyle(0x7a0b10, 0.88);
+        this.goreDecals.fillRect(b.x - smearW / 2, FLOOR_Y - 4, smearW, 4);
+        if (res.impactSpeed > 150) {
+          this.spawnBloodSpray(b.x, b.y - 4, b.vx >= 0 ? 1 : -1, 3);
+        }
+      }
+
+      // Drips trailing blood droplets while tumbling fast through the air
+      if (!b.resting && Math.hypot(b.vx, b.vy) > 220) {
+        piece.bloodTrailTimer -= dt;
+        if (piece.bloodTrailTimer <= 0) {
+          piece.bloodTrailTimer = 0.065;
+          const drop = this.add.image(b.x, b.y, 'gore-drop').setDepth(9);
+          this.tweens.add({
+            targets: drop,
+            y: FLOOR_Y - 2,
+            alpha: 0,
+            duration: 240,
+            onComplete: () => drop.destroy(),
+          });
+        }
+      }
+    }
+  }
+
+  private spawnCorpseFlies(x: number, groundY: number, count: number): void {
+    for (let i = 0; i < count; i++) {
+      const anchorX = x + Phaser.Math.Between(-36, 36);
+      const anchorY = groundY - Phaser.Math.Between(8, 28);
+      const sprite = this.add
+        .sprite(anchorX, anchorY, 'gore-fly-sheet', 0)
+        .setDepth(15)
+        .setAlpha(0);
+      sprite.play('gore-fly-buzz');
+      this.tweens.add({
+        targets: sprite,
+        alpha: 0.92,
+        delay: Phaser.Math.Between(220, 680),
+        duration: 280,
+      });
+      this.corpseFlies.push({
+        sprite,
+        anchorX,
+        anchorY,
+        phase: Math.random() * Math.PI * 2,
+        freqX: Phaser.Math.FloatBetween(3.2, 6.2),
+        freqY: Phaser.Math.FloatBetween(4.5, 8.2),
+        radX: Phaser.Math.FloatBetween(12, 30),
+        radY: Phaser.Math.FloatBetween(6, 16),
+        scatterY: 0,
+      });
+    }
+  }
+
+  private stepCorpseFlies(dt: number): void {
+    for (const fly of this.corpseFlies) {
+      if (!fly.sprite.active) continue;
+      fly.phase += dt;
+      if (fly.scatterY > 0) {
+        fly.scatterY = Math.max(0, fly.scatterY - dt * 55);
+      }
+      const prevX = fly.sprite.x;
+      const nx = fly.anchorX + Math.sin(fly.phase * fly.freqX) * fly.radX;
+      const ny =
+        fly.anchorY -
+        fly.scatterY +
+        Math.cos(fly.phase * fly.freqY) * fly.radY +
+        Math.sin(fly.phase * 13) * 1.5;
+      fly.sprite.setPosition(nx, ny);
+      fly.sprite.setFlipX(nx < prevX);
+    }
+  }
+
+  private spawnEnemyQuip(x: number, y: number, line: string, color = '#fff4c2'): void {
+    const t = this.add
+      .text(x, y, `"${line}"`, {
+        fontFamily: 'ui-monospace, Consolas, monospace',
+        fontSize: '11px',
+        fontStyle: 'bold',
+        color,
+        backgroundColor: '#16100ccc',
+        padding: { x: 5, y: 2 },
+        stroke: '#0d0907',
+        strokeThickness: 2,
+      })
+      .setOrigin(0.5)
+      .setDepth(21);
+    this.tweens.add({
+      targets: t,
+      y: y - 22,
+      alpha: 0,
+      delay: 780,
+      duration: 420,
+      onComplete: () => t.destroy(),
+    });
+  }
+
+  private spawnSliceHitmark(x: number, y: number, isFinisher: boolean): void {
+    const mark = this.add
+      .sprite(x, y, 'slice-hitmark-sheet', 0)
+      .setDepth(18)
+      .setScale(isFinisher ? 1.45 : 1.0)
+      .setAngle(Phaser.Math.Between(-22, 22));
+    mark.play('slice-hitmark-anim');
+    mark.once(Phaser.Animations.Events.ANIMATION_COMPLETE, () => mark.destroy());
+  }
+
+  private animateHeroWeapon(
+    motion: WeaponMotion,
+    dir: -1 | 1,
+    duration: number,
+    isFinisher: boolean,
+  ): void {
+    const meleeProfile = getHeroMeleeProfile(this.profile.id);
+    this.tweens.killTweensOf(this.bladeSprite);
+    const baseOffsetX = dir * (this.profile.id === 'tembo' ? 22 : 14);
+    const baseOffsetY = this.profile.id === 'tembo' ? -46 : -34;
+    const baseScale = isFinisher ? 1.28 : 1.1;
+
+    this.bladeSprite
+      .setTexture(meleeProfile.weaponTexture)
+      .setVisible(true)
+      .setFlipX(dir === -1)
+      .setOrigin(dir === -1 ? 0.82 : 0.18, 0.5)
+      .setPosition(this.player.x + baseOffsetX, this.player.y + baseOffsetY)
+      .setScale(baseScale);
+
+    if (motion === 'thrust') {
+      const thrustDist = isFinisher ? 44 : 32;
+      this.bladeSprite.setAngle(dir === 1 ? -4 : 4);
+      const state = { ext: 0 };
+      this.tweens.add({
+        targets: state,
+        ext: thrustDist,
+        duration: Math.round(duration * 0.55),
+        yoyo: true,
+        ease: 'Cubic.easeOut',
+        onUpdate: () => {
+          if (this.bladeSprite.visible) {
+            this.bladeSprite.setPosition(
+              this.player.x + baseOffsetX + dir * state.ext,
+              this.player.y + baseOffsetY,
+            );
+          }
+        },
+        onComplete: () => {
+          if (!this.sliceState.active) this.bladeSprite.setVisible(false);
+        },
+      });
+      return;
+    }
+
+    let startDeg = -75;
+    let endDeg = 70;
+    if (motion === 'slash_up') {
+      startDeg = 75;
+      endDeg = -80;
+    } else if (motion === 'slam') {
+      startDeg = -115;
+      endDeg = 95;
+    } else if (motion === 'spin') {
+      startDeg = -45;
+      endDeg = 315;
+    } else if (motion === 'x_cross') {
+      startDeg = -95;
+      endDeg = 95;
+    }
+
+    this.bladeSprite.setAngle(dir === 1 ? startDeg : -startDeg);
+    this.tweens.add({
+      targets: this.bladeSprite,
+      angle: dir === 1 ? endDeg : -endDeg,
+      duration,
+      ease: motion === 'slam' ? 'Quart.easeIn' : 'Cubic.easeOut',
+      onUpdate: () => {
+        if (this.bladeSprite.visible) {
+          this.bladeSprite.setPosition(this.player.x + baseOffsetX, this.player.y + baseOffsetY);
+        }
+      },
+      onComplete: () => {
+        if (!this.sliceState.active) this.bladeSprite.setVisible(false);
+      },
+    });
   }
 
   private performKnifeChop(): void {
-    this.meleeCooldown = 0.24;
     const dir = this.ctrl.facing;
-    this.sfx.play('dash', 0.65, 60);
+    const heroId = this.profile.id;
+    const meleeProfile = getHeroMeleeProfile(heroId);
+    const comboRes = advanceHeroMelee(this.sliceState, heroId, dir);
+    if (!comboRes) return;
 
-    // Quick knife lunge animation + crisp crescent slash arc right in front of Kazi
+    if (comboRes.kind === 'chain') {
+      this.meleeCooldown = 0.28;
+      this.gunSprite.setVisible(false);
+      this.spawnCallout(
+        this.player.x,
+        this.player.y - 94,
+        `${meleeProfile.chainName}!`,
+        meleeProfile.accentHex,
+      );
+      this.executeSliceStrike(comboRes.strike);
+      return;
+    }
+
+    const move = comboRes.move;
+    this.meleeCooldown = move.cooldown;
+    this.executeHeroMeleeMove(move, dir, false);
+  }
+
+  private executeSliceStrike(strike: SliceStrikeEvent): void {
+    this.spawnAfterimage();
+    this.executeHeroMeleeMove(strike.move, strike.facing, strike.isFinisher);
+  }
+
+  private executeHeroMeleeMove(move: MeleeMoveSpec, dir: -1 | 1, isFinisher: boolean): void {
+    const meleeProfile = getHeroMeleeProfile(this.profile.id);
+    this.slicePoseTimer = Math.max(0.15, move.cooldown * 0.8);
+    this.sfx.play('dash', isFinisher ? 0.86 : 0.68, 25, move.detuneOffset);
+
+    // Hero lunge pose + weapon-weighted squash-and-stretch punch
     this.player.play(`${this.profile.id}-dash`, true);
-    const slashX = this.player.x + dir * 32;
-    const slashY = this.player.y - 34;
+    const playerBody = this.player.body as Phaser.Physics.Arcade.Body;
+    // Crisp aerial hover-stall during mid-air combat so Jalia & squad can dogfight Vultures cleanly!
+    if (!playerBody.blocked.down) {
+      const hoverLift = this.profile.id === 'jalia' ? -135 : -75;
+      this.ctrl.vy = Math.min(this.ctrl.vy, hoverLift);
+    }
+    this.tweens.killTweensOf(this.player);
+    this.player.setScale(isFinisher ? 1.2 : 1.12, isFinisher ? 0.86 : 0.92);
+    this.tweens.add({
+      targets: this.player,
+      scaleX: 1,
+      scaleY: 1,
+      duration: 115,
+      ease: 'Back.easeOut',
+    });
+
+    // Unique weapon animation for this hero's weapon class
+    const animDur = isFinisher ? 150 : Math.max(90, Math.round(move.cooldown * 580));
+    this.animateHeroWeapon(move.motion, dir, animDur, isFinisher);
+
+    // Unique multi-frame weapon VFX animation
+    const offsetX = move.motion === 'thrust' ? 54 : isFinisher ? 50 : 38;
+    const offsetY = this.profile.id === 'tembo' ? -44 : -36;
+    const slashX = this.player.x + dir * offsetX;
+    const slashY = this.player.y + offsetY;
     const slash = this.add
-      .image(slashX, slashY, 'knife-slash')
-      .setDepth(16)
+      .sprite(slashX, slashY, move.vfxSheet, move.vfxFrame)
+      .setDepth(17)
       .setFlipX(dir === -1)
-      .setScale(0.85);
+      .setScale(move.vfxScale);
+    slash.play(move.vfxAnim);
     this.tweens.add({
       targets: slash,
-      x: slashX + dir * 18,
-      scaleX: 1.35,
-      scaleY: 1.15,
+      x: slashX + dir * (move.motion === 'thrust' ? 38 : isFinisher ? 30 : 18),
+      scaleX: move.vfxScale * 1.16,
+      scaleY: move.vfxScale * 1.08,
       alpha: 0,
-      duration: 135,
+      duration: isFinisher ? 200 : 130,
       ease: 'Quad.easeOut',
       onComplete: () => slash.destroy(),
     });
 
-    // Check melee chop hit against enemies in front of Kazi
+    if (isFinisher) {
+      this.cameras.main.shake(move.aoeRadius ? 150 : 95, move.aoeRadius ? 0.01 : 0.006);
+      this.spawnSparks(slashX + dir * 16, slashY, meleeProfile.sparkColor, 12);
+    }
+
+    // Special AoE blast / seismic shockwave for Mosi's Demo Breaker & Tembo's Earthshaker
+    if (move.aoeRadius && move.aoeRadius > 0) {
+      const blastX = this.player.x + dir * 56;
+      const blastY = this.player.y - 14;
+      if (this.profile.id === 'mosi') {
+        this.triggerExplosion(blastX, blastY, move.aoeRadius * 0.78);
+      } else {
+        this.sfx.play('explosion', 0.85, 40, -180);
+        this.spawnDust(blastX, this.player.y - 4, 14);
+        const quake = this.add
+          .ellipse(blastX, this.player.y - 8, move.aoeRadius * 1.4, 38, 0xa7c97e, 0.58)
+          .setStrokeStyle(3, 0xfff4c2)
+          .setDepth(15);
+        this.tweens.add({
+          targets: quake,
+          scaleX: 1.45,
+          scaleY: 0.7,
+          alpha: 0,
+          duration: 240,
+          ease: 'Quad.easeOut',
+          onComplete: () => quake.destroy(),
+        });
+      }
+    }
+
+    this.applyMeleeSlashHits(
+      dir,
+      move.reachX,
+      move.reachY,
+      move.damage,
+      move.knockbackX,
+      move.piercesShield,
+      isFinisher,
+      move.label,
+      move.launchY,
+      meleeProfile.chainName,
+    );
+  }
+
+  private applyMeleeSlashHits(
+    dir: -1 | 1,
+    reachX: number,
+    reachY: number,
+    damage: number,
+    knockbackX: number,
+    piercesShield: boolean,
+    isFinisher: boolean,
+    hitLabel: string,
+    launchY?: number,
+    chainName = 'SLICE & DICE',
+  ): void {
+    const playerBody = this.player.body as Phaser.Physics.Arcade.Body;
+    const isAirborne = !playerBody.blocked.down;
+    const effectiveReachY = isAirborne ? reachY + 30 : reachY;
+
+    // Check melee hit against enemies in front of hero
     for (const actor of this.enemies) {
       if (!actor.state.alive) continue;
       const dx = actor.sprite.x - this.player.x;
       const dy = Math.abs(actor.sprite.y - this.player.y);
-      const inFront = Math.sign(dx) === dir || Math.abs(dx) < 26;
-      if (inFront && Math.abs(dx) <= 92 && dy <= 76) {
+      const inFront = Math.sign(dx) === dir || Math.abs(dx) < 38;
+      if (inFront && Math.abs(dx) <= reachX && dy <= effectiveReachY) {
         const arch = ENEMY_ARCHETYPES[actor.state.kind];
-        const res = applyEnemyDamage(actor.state, 1, dir);
-        this.sfx.play('blood_hit', 0.8);
-        this.spawnBloodSpray(actor.sprite.x, actor.sprite.y - 36, dir, 16);
-        actor.sprite.setVelocityX(dir * 180);
+        const res = applyEnemyDamage(actor.state, damage, dir, piercesShield);
+
+        // Aerial dogfight boost: Jalia refreshes a wing-flap & gets a buoyant lift on mid-air hits!
+        if (isAirborne && this.profile.id === 'jalia') {
+          this.ctrl.airJumpsLeft = Math.min(
+            this.profile.movement.maxAirJumps,
+            this.ctrl.airJumpsLeft + 1,
+          );
+          this.ctrl.vy = Math.min(this.ctrl.vy, -195);
+        }
+
+        if (res.blocked) {
+          this.sfx.play('shield_clang', 0.75);
+          this.spawnSparks(actor.sprite.x - dir * 14, actor.sprite.y - 36, 0xc7d3db, 8);
+          this.spawnCallout(actor.sprite.x, actor.sprite.y - 80, 'SHIELD!', '#c7d3db');
+          continue;
+        }
+
+        this.sfx.play('blood_hit', isFinisher ? 0.92 : 0.78, 35, isFinisher ? -60 : 80);
+        this.spawnSliceHitmark(actor.sprite.x, actor.sprite.y - 36, isFinisher);
+        this.spawnBloodSpray(actor.sprite.x, actor.sprite.y - 36, dir, isFinisher ? 22 : 14);
+        actor.sprite.setVelocityX(dir * knockbackX);
+        if (launchY && !arch.flying) {
+          actor.sprite.setVelocityY(launchY);
+        }
         actor.sprite.play(`enemy-${actor.state.kind}-hurt`, true);
-        this.cameras.main.shake(65, 0.005);
+        this.cameras.main.shake(isFinisher ? 110 : 55, isFinisher ? 0.008 : 0.004);
 
         if (res.defeated) {
           this.killCount += 1;
           this.registry.set('kills', this.killCount);
-          this.hitStopTimer = 0.07;
+          if (this.hitStopTimer <= 0) {
+            this.hitStopTimer = isFinisher ? 0.08 : 0.055;
+          }
           this.sfx.play('gore_kill', 0.95);
           this.spawnGoreExplosion(actor.sprite.x, actor.sprite.y - 36, actor.sprite.y, dir);
-          this.spawnCallout(actor.sprite.x, actor.sprite.y - 84, `${arch.name} CHOPPED UP!`, '#ff3b3b');
+          this.spawnEnemyQuip(
+            actor.sprite.x,
+            actor.sprite.y - 106,
+            pickEnemyQuip(actor.state.kind, 'death', this.killCount),
+            '#ffb3a7',
+          );
+          this.spawnCallout(
+            actor.sprite.x,
+            actor.sprite.y - 84,
+            `${arch.name} ${chainName}D!`,
+            '#ff3b3b',
+          );
           this.cameras.main.shake(160, 0.01);
           actor.sprite.disableBody(true, true);
           actor.hpBg.setVisible(false);
@@ -1006,34 +1483,47 @@ export default class TestbedScene extends Phaser.Scene {
           actor.nameText.setVisible(false);
           actor.alertText.setVisible(false);
         } else {
-          this.spawnCallout(actor.sprite.x, actor.sprite.y - 80, 'SLASH!', '#ff6b6b');
+          this.spawnCallout(
+            actor.sprite.x,
+            actor.sprite.y - 80,
+            hitLabel,
+            isFinisher ? '#fff4c2' : '#ff6b6b',
+          );
         }
       }
     }
 
-    // Also let Kazi chop fallen skeleton/guts/body pieces to kick them around with extra blood!
+    // Slice fuel barrels to detonate them!
+    for (const barrel of this.barrels) {
+      if (!barrel.active) continue;
+      const dx = barrel.x - this.player.x;
+      const dy = Math.abs(barrel.y - (this.player.y - 24));
+      const inFront = Math.sign(dx) === dir || Math.abs(dx) < 28;
+      if (inFront && Math.abs(dx) <= reachX && dy <= reachY) {
+        this.detonateFuelBarrel(barrel);
+      }
+    }
+
+    // Also let hero chop fallen skeleton/guts/body pieces with real physical launch impulses!
     for (const piece of this.gorePieces) {
-      if (!piece.active) continue;
-      const dx = piece.x - this.player.x;
-      if (Math.abs(dx) <= 84 && Math.abs(piece.y - (this.player.y - 12)) <= 64) {
+      if (!piece.sprite.active) continue;
+      const b = piece.body;
+      const dx = b.x - this.player.x;
+      if (Math.abs(dx) <= reachX && Math.abs(b.y - (this.player.y - 12)) <= 68) {
         this.sfx.play('blood_hit', 0.45, 80);
-        this.spawnBloodSpray(piece.x, piece.y - 6, dir, 5);
-        this.tweens.add({
-          targets: piece,
-          x: piece.x + dir * Phaser.Math.Between(35, 90),
-          y: piece.y - Phaser.Math.Between(24, 58),
-          angle: piece.angle + dir * Phaser.Math.Between(140, 320),
-          duration: 180,
-          ease: 'Quad.easeOut',
-          onComplete: () => {
-            this.tweens.add({
-              targets: piece,
-              y: FLOOR_Y - Phaser.Math.Between(3, 7),
-              duration: 180,
-              ease: 'Bounce.easeOut',
-            });
-          },
-        });
+        this.spawnBloodSpray(b.x, b.y - 6, dir, 5);
+        // Scatter any buzzing flies near the chopped gore!
+        for (const fly of this.corpseFlies) {
+          if (Math.abs(fly.anchorX - b.x) <= 85) {
+            fly.scatterY = Phaser.Math.Between(36, 68);
+          }
+        }
+        applyCarcassImpulse(
+          b,
+          dir * Phaser.Math.Between(190, 340),
+          -Phaser.Math.Between(210, 360),
+          dir * Phaser.Math.Between(380, 680),
+        );
       }
     }
   }
@@ -1063,94 +1553,284 @@ export default class TestbedScene extends Phaser.Scene {
       if (actor.chargeTimer > 0) {
         actor.chargeTimer = Math.max(0, actor.chargeTimer - dt);
       }
-
-      // Patrol bounds
-      if (sp.x <= st.patrolMinX) st.facing = 1;
-      if (sp.x >= st.patrolMaxX) st.facing = -1;
+      if (actor.animLockTimer > 0) {
+        actor.animLockTimer = Math.max(0, actor.animLockTimer - dt);
+      }
+      if (actor.diveTimer > 0) {
+        actor.diveTimer = Math.max(0, actor.diveTimer - dt);
+      }
+      if (actor.turnCooldown > 0) {
+        actor.turnCooldown = Math.max(0, actor.turnCooldown - dt);
+      }
 
       const dxToPlayer = this.player.x - sp.x;
       const dyToPlayer = this.player.y - 36 - (sp.y - 40);
       const dist = Math.hypot(dxToPlayer, dyToPlayer);
       const seesPlayer = dist < arch.sightRange && Math.abs(dyToPlayer) < 240;
 
-      // Rhino turns slowly when player dashes behind him so flanking pays off!
-      if (seesPlayer && actor.chargeTimer <= 0 && !(arch.frontalShield && st.fireCooldown > 0.6)) {
-        st.facing = dxToPlayer >= 0 ? 1 : -1;
+      // Patrol bounds apply only while idle/patrolling (once engaged, enemies pursue freely across the battlefield!)
+      if (!seesPlayer) {
+        if (sp.x <= st.patrolMinX && st.facing !== 1 && actor.turnCooldown <= 0) {
+          st.facing = 1;
+          actor.turnCooldown = 0.22;
+        }
+        if (sp.x >= st.patrolMaxX && st.facing !== -1 && actor.turnCooldown <= 0) {
+          st.facing = -1;
+          actor.turnCooldown = 0.22;
+        }
+      } else {
+        if (sp.x <= 48 && st.facing !== 1) st.facing = 1;
+        if (sp.x >= WORLD_WIDTH - 48 && st.facing !== -1) st.facing = -1;
+      }
+
+      // Crisp SPOTTED! reaction + enemy quip the first time an enemy locks onto the player
+      if (seesPlayer && !actor.spottedPlayer) {
+        actor.spottedPlayer = true;
+        if (Math.abs(dxToPlayer) > 24) {
+          st.facing = dxToPlayer >= 0 ? 1 : -1;
+          actor.turnCooldown = 0.3;
+        }
+        actor.animLockTimer = 0.26;
+        sp.play(`enemy-${st.kind}-spot`, true);
+        sp.setScale(0.92, 1.14);
+        this.spawnEnemyQuip(
+          sp.x,
+          sp.y - (arch.frameHeight > 96 ? 124 : 104),
+          pickEnemyQuip(st.kind, 'spot', st.id + actor.attackCounter),
+          '#fff4c2',
+        );
+      } else if (!seesPlayer && dist > arch.sightRange * 1.25) {
+        actor.spottedPlayer = false;
+      }
+
+      // Turn toward player ONLY with deadzone & turn cooldown (prevents rapid spinning on overlap!)
+      const canTurnNow =
+        seesPlayer &&
+        actor.chargeTimer <= 0 &&
+        actor.diveTimer <= 0 &&
+        st.lungeTimer <= 0 &&
+        !actor.leapSlamActive &&
+        actor.animLockTimer <= 0 &&
+        !(arch.frontalShield && st.fireCooldown > 0.6);
+      const turnRes = resolveEnemyFacing(st.facing, dxToPlayer, canTurnNow, actor.turnCooldown, 44);
+      if (turnRes.turned) {
+        st.facing = turnRes.facing;
+        actor.turnCooldown = 0.32;
       }
 
       sp.setFlipX(st.facing === -1);
-      actor.bobPhase += dt * (arch.flying ? 5.2 : 7.5);
+      actor.bobPhase += dt * (arch.flying ? 5.2 : 8.4);
 
       // Croc Infiltrator stealth camouflage while stalking (uncloaks on lunge/attack/hit)
       if (st.kind === 'croc') {
         const cloaked = st.telegraphTimer <= 0 && st.lungeTimer <= 0 && st.hitFlashTimer <= 0;
-        sp.setAlpha(cloaked ? 0.52 : 1.0);
+        sp.setAlpha(Phaser.Math.Linear(sp.alpha, cloaked ? 0.52 : 1.0, Math.min(1, dt * 10)));
       }
 
-      // Movement & lively kinetic stride/swoop tilt
+      // Target secondary-motion pose (smoothly lerped below for fluid squash/stretch & lean!)
+      let targetAngle = 0;
+      let targetScaleX = 1;
+      let targetScaleY = 1;
+
+      // Movement & kinetic stride/swoop/telegraph staging
       if (arch.flying) {
-        // Vulture smoothly glides toward its chosen aerial altitude vantage
-        actor.baseY += (actor.targetY - actor.baseY) * Math.min(1, dt * 2.2);
-        const vx = st.telegraphTimer > 0 ? 0 : st.facing * arch.patrolSpeed;
-        body.setVelocityX(vx);
-        sp.y = actor.baseY + Math.sin(actor.bobPhase) * 16;
-        sp.setAngle(st.telegraphTimer > 0 ? 0 : st.facing * (vx !== 0 ? 5 : 0) + Math.cos(actor.bobPhase) * 4);
+        if (actor.diveTimer > 0) {
+          // Vulture high-speed Talon Dive swoop toward player!
+          const diveSpeed = 330;
+          body.setVelocityX(st.facing * diveSpeed);
+          actor.baseY += (FLOOR_Y - 64 - actor.baseY) * Math.min(1, dt * 6.5);
+          sp.y = actor.baseY;
+          targetAngle = st.facing * 20;
+          targetScaleX = 1.14;
+          targetScaleY = 0.9;
+          actor.dustTimer -= dt;
+          if (actor.dustTimer <= 0) {
+            actor.dustTimer = 0.055;
+            this.spawnEnemyAfterimage(sp, 0xf6c95e);
+          }
+          if (actor.diveTimer <= 0.04) {
+            actor.targetY = Phaser.Math.Between(FLOOR_Y - 265, FLOOR_Y - 175);
+          }
+        } else {
+          actor.baseY += (actor.targetY - actor.baseY) * Math.min(1, dt * 2.4);
+          const vx = st.telegraphTimer > 0 ? 0 : st.facing * arch.patrolSpeed;
+          body.setVelocityX(vx);
+          sp.y = actor.baseY + Math.sin(actor.bobPhase) * 14;
+          targetAngle =
+            st.telegraphTimer > 0
+              ? -st.facing * 4
+              : st.facing * (vx !== 0 ? 5 : 0) + Math.cos(actor.bobPhase) * 3.5;
+        }
       } else if (actor.chargeTimer > 0) {
-        // Buffalo Horn Charge or Rhino Shield-Bash Rampage!
         const chargeSpeed = st.kind === 'buffalo' ? 305 : 275;
         body.setVelocityX(st.facing * chargeSpeed);
-        sp.setAngle(st.facing * 8);
+        targetAngle = st.facing * 10;
+        targetScaleX = 1.08;
+        targetScaleY = 0.94;
         actor.dustTimer -= dt;
         if (actor.dustTimer <= 0) {
-          actor.dustTimer = 0.065;
+          actor.dustTimer = 0.06;
           this.spawnDust(sp.x - st.facing * 16, sp.y - 4, 3);
+          this.spawnEnemyAfterimage(sp, 0xff8a3d);
         }
-        // Stop charge cleanly at patrol boundaries
-        if ((st.facing === -1 && sp.x <= st.patrolMinX + 4) || (st.facing === 1 && sp.x >= st.patrolMaxX - 4)) {
+        // Stop charge cleanly at world edges
+        if ((st.facing === -1 && sp.x <= 52) || (st.facing === 1 && sp.x >= WORLD_WIDTH - 52)) {
           actor.chargeTimer = 0;
-          sp.setAngle(0);
+        }
+      } else if (actor.leapSlamActive) {
+        if (!body.blocked.down) {
+          actor.wasAirborne = true;
+          targetAngle = st.facing * (body.velocity.y < 0 ? -12 : 16);
+          targetScaleX = body.velocity.y < 0 ? 0.9 : 1.08;
+          targetScaleY = body.velocity.y < 0 ? 1.14 : 0.92;
+          actor.dustTimer -= dt;
+          if (actor.dustTimer <= 0) {
+            actor.dustTimer = 0.055;
+            this.spawnEnemyAfterimage(sp, 0xff5238);
+          }
+        } else if (actor.wasAirborne) {
+          actor.leapSlamActive = false;
+          actor.wasAirborne = false;
+          actor.animLockTimer = 0.22;
+          body.setVelocityX(0);
+          sp.setScale(1.24, 0.78);
+          this.triggerEnemyGroundSlam(sp.x, sp.y, st.kind === 'hyena' ? 88 : 112);
         }
       } else if (st.lungeTimer > 0) {
-        // Croc Infiltrator stealth machete lunge!
-        body.setVelocityX(st.facing * 290);
-        sp.setAngle(st.facing * 12);
-      } else if (st.hitFlashTimer <= 0) {
-        // Hyena tactical backstep if Kazi crowds too closely
-        if (st.kind === 'hyena' && seesPlayer && dist < 95 && st.telegraphTimer <= 0) {
-          body.setVelocityX(-st.facing * 135);
-          if (body.blocked.down) body.setVelocityY(-210);
+        body.setVelocityX(st.facing * 315);
+        targetAngle = st.facing * 14;
+        targetScaleX = 1.14;
+        targetScaleY = 0.9;
+        actor.dustTimer -= dt;
+        if (actor.dustTimer <= 0) {
+          actor.dustTimer = 0.05;
+          this.spawnEnemyAfterimage(sp, 0xff4747);
+        }
+      } else if (st.hitFlashTimer > 0) {
+        targetAngle = -st.facing * 12;
+        targetScaleX = 0.9;
+        targetScaleY = 1.12;
+      } else if (st.telegraphTimer > 0) {
+        // Distinct anticipation pose per incoming attack!
+        body.setVelocityX(0);
+        const atk = actor.pendingAttack;
+        if (atk === 'frag_grenade' || atk === 'flame_arc' || atk === 'gas_trap' || atk === 'mortar_barrage') {
+          // Wind-back arm & torso before throwing!
+          targetAngle = -st.facing * 11;
+          targetScaleX = 0.94;
+          targetScaleY = 1.07;
+        } else if (atk === 'lunge_bite' || atk === 'leap_slam' || atk === 'horn_charge' || atk === 'shield_rampage') {
+          // Low crouch coil before pouncing or charging!
+          targetAngle = st.facing * 7;
+          targetScaleX = 1.14;
+          targetScaleY = 0.86;
         } else {
-          const moveVx = st.telegraphTimer > 0 ? 0 : st.facing * arch.patrolSpeed;
-          body.setVelocityX(moveVx);
-          // Subtle lively marching sway
-          sp.setAngle(moveVx !== 0 ? Math.sin(actor.bobPhase) * 3.5 : 0);
+          // Braced aiming stance before gunfire
+          targetAngle = -st.facing * 4;
+          targetScaleX = 1.03;
+          targetScaleY = 0.97;
+        }
+      } else {
+        // Hold ground cleanly at close combat range instead of overlapping or moonwalking in place
+        const overlappingPlayer = !arch.flying && Math.abs(dxToPlayer) < 48 && Math.abs(dyToPlayer) < 76;
+        const moveVx =
+          actor.animLockTimer > 0 || overlappingPlayer ? 0 : st.facing * arch.patrolSpeed;
+        body.setVelocityX(moveVx);
+        if (Math.abs(moveVx) > 5) {
+          // Smooth stride sway & subtle grounded squash-stretch bounce
+          const stride = Math.sin(actor.bobPhase);
+          targetAngle = stride * 2.6;
+          targetScaleX = 1 + Math.abs(stride) * 0.03;
+          targetScaleY = 1 - Math.abs(stride) * 0.03;
+          actor.stepDustTimer -= dt;
+          if (actor.stepDustTimer <= 0 && body.blocked.down) {
+            actor.stepDustTimer = 0.34;
+            this.spawnDust(sp.x - st.facing * 8, sp.y - 2, 1);
+          }
         }
       }
 
-      // Telegraph & signature archetype mechanics
+      // Smoothly interpolate angle & squash/stretch every frame (zero jarring snaps!)
+      const lerpK = Math.min(1, dt * 16);
+      sp.setAngle(Phaser.Math.Linear(sp.angle, targetAngle, lerpK));
+      sp.setScale(
+        Phaser.Math.Linear(sp.scaleX, targetScaleX, lerpK),
+        Phaser.Math.Linear(sp.scaleY, targetScaleY, lerpK),
+      );
+
+      // Telegraph & varied archetype attack selection
       if (st.telegraphTimer > 0) {
         st.telegraphTimer -= dt;
         actor.alertText.setVisible(true);
-        if (sp.anims.currentAnim?.key !== `enemy-${st.kind}-attack`) {
-          sp.play(`enemy-${st.kind}-attack`, true);
+        actor.alertText.setScale(1 + Math.sin(this.time.now * 0.03) * 0.16);
+        const atk = actor.pendingAttack;
+        const telegraphAnim =
+          atk === 'frag_grenade' || atk === 'flame_arc' || atk === 'gas_trap' || atk === 'mortar_barrage'
+            ? `enemy-${st.kind}-spot`
+            : `enemy-${st.kind}-spot`;
+        if (sp.anims.currentAnim?.key !== telegraphAnim) {
+          sp.play(telegraphAnim, true);
         }
-        if (st.kind === 'vulture') {
+        if (st.kind === 'vulture' && atk === 'sniper_shot') {
           this.laserGraphics.lineStyle(2, 0xff3b3b, 0.78);
           this.laserGraphics.lineBetween(sp.x, sp.y - 42, this.player.x, this.player.y - 36);
         }
         if (st.telegraphTimer <= 0) {
           actor.alertText.setVisible(false);
           actor.attackCounter += 1;
-          this.executeEnemySpecialOrShot(actor, dxToPlayer, dyToPlayer, dist);
-          st.fireCooldown = arch.fireCooldown;
-          sp.play(`enemy-${st.kind}-walk`, true);
+          const chosen =
+            actor.pendingAttack ??
+            pickEnemyAttack(st.kind, dist, dyToPlayer, actor.attackCounter, actor.lastAttack);
+          actor.lastAttack = chosen;
+          actor.pendingAttack = null;
+          this.executeEnemyAttack(actor, chosen, dxToPlayer, dyToPlayer);
+          st.fireCooldown = st.kind === 'hyena' ? 1.25 : arch.fireCooldown;
         }
       } else {
         st.fireCooldown = Math.max(0, st.fireCooldown - dt);
-        if (seesPlayer && st.fireCooldown <= 0 && actor.chargeTimer <= 0) {
+        if (seesPlayer && st.fireCooldown <= 0 && actor.chargeTimer <= 0 && !actor.leapSlamActive) {
+          actor.pendingAttack = pickEnemyAttack(
+            st.kind,
+            dist,
+            dyToPlayer,
+            actor.attackCounter,
+            actor.lastAttack,
+          );
+          const isHeavy =
+            actor.pendingAttack === 'lunge_bite' ||
+            actor.pendingAttack === 'leap_slam' ||
+            actor.pendingAttack === 'horn_charge' ||
+            actor.pendingAttack === 'shield_rampage';
+          actor.alertText.setText(isHeavy ? '!!' : '!');
+          actor.alertText.setColor(
+            actor.pendingAttack === 'flame_arc'
+              ? '#ff8a3d'
+              : actor.pendingAttack === 'frag_grenade' || actor.pendingAttack === 'mortar_barrage'
+                ? '#f6c95e'
+                : '#ff4d4d',
+          );
+          // Brief barrel/fuse glint spark at telegraph start so players read the move immediately
+          const glintColor =
+            actor.pendingAttack === 'flame_arc'
+              ? 0xff8a3d
+              : actor.pendingAttack === 'frag_grenade'
+                ? 0xf6c95e
+                : 0xff5238;
+          this.spawnSparks(sp.x + st.facing * 20, sp.y - 44, glintColor, 4);
           st.telegraphTimer = arch.telegraphTime;
-        } else if (st.hitFlashTimer <= 0 && sp.anims.currentAnim?.key !== `enemy-${st.kind}-walk`) {
-          sp.play(`enemy-${st.kind}-walk`, true);
+        } else if (
+          st.hitFlashTimer <= 0 &&
+          actor.animLockTimer <= 0 &&
+          st.lungeTimer <= 0 &&
+          actor.chargeTimer <= 0 &&
+          actor.diveTimer <= 0 &&
+          !actor.leapSlamActive
+        ) {
+          const isMoving = arch.flying || Math.abs(body.velocity.x) > 8;
+          const desiredAnim = isMoving ? `enemy-${st.kind}-walk` : `enemy-${st.kind}-spot`;
+          if (sp.anims.currentAnim?.key !== desiredAnim || (isMoving && !sp.anims.isPlaying)) {
+            sp.play(desiredAnim, true);
+          }
         }
       }
 
@@ -1165,81 +1845,493 @@ export default class TestbedScene extends Phaser.Scene {
     }
 
     this.stepGasClouds(dt);
+    this.stepFirePatches(dt);
+    this.stepCorpseFlies(dt);
+    this.stepCarcasses(dt);
   }
 
-  private executeEnemySpecialOrShot(
+  private executeEnemyAttack(
     actor: EnemyActor,
+    attack: EnemyAttackId,
     dx: number,
     dy: number,
-    dist: number,
   ): void {
     const st = actor.state;
     const sp = actor.sprite;
-    const alt = actor.attackCounter % 2 === 0;
+    const body = sp.body as Phaser.Physics.Arcade.Body;
+    const arch = ENEMY_ARCHETYPES[st.kind];
 
-    if (st.kind === 'hyena') {
-      if (alt) {
-        // Tosses a bouncing fragmentation grenade!
-        this.launchArcProjectile(sp.x + st.facing * 16, sp.y - 44, this.player.x, this.player.y - 12, 'grenade');
+    // Bark a punchy combat quip every 2nd attack!
+    if (actor.attackCounter % 2 === 1) {
+      this.spawnEnemyQuip(
+        sp.x,
+        sp.y - (arch.frameHeight > 96 ? 128 : 108),
+        pickEnemyQuip(st.kind, 'attack', actor.attackCounter + st.id),
+        '#f6d58e',
+      );
+    }
+
+    switch (attack) {
+      case 'tail_whip': {
+        actor.animLockTimer = 0.36;
+        sp.play(`enemy-${st.kind}-lunge`, true);
+        sp.setScale(1.22, 0.86);
+        sp.setAngle(st.facing * 18);
+        this.sfx.play('dash', 0.72, 40, -180);
+        this.spawnCallout(sp.x, sp.y - 88, 'TAIL WHIP!', '#4be35d');
+        const whip = this.add
+          .image(sp.x + st.facing * 32, sp.y - 32, 'enemy-claw-slash')
+          .setDepth(16)
+          .setTint(0x4be35d)
+          .setFlipX(st.facing === -1)
+          .setScale(1.35);
+        this.tweens.add({
+          targets: whip,
+          x: whip.x + st.facing * 26,
+          alpha: 0,
+          scale: 1.6,
+          duration: 210,
+          onComplete: () => whip.destroy(),
+        });
+        this.applyEnemyCloseHit(sp.x, sp.y - 32, st.facing, 118, 76, 260, 'WHIPPED!');
+        break;
+      }
+
+      case 'gore_bash': {
+        st.lungeTimer = 0.32;
+        actor.animLockTimer = 0.36;
+        sp.play(`enemy-${st.kind}-lunge`, true);
+        sp.setScale(1.2, 0.88);
+        this.sfx.play('dash', 0.78, 30, -240);
+        this.spawnDust(sp.x - st.facing * 14, sp.y - 4, 8);
+        this.spawnCallout(
+          sp.x,
+          sp.y - 104,
+          st.kind === 'rhino' ? 'SHIELD BASH!' : 'GORE BASH!',
+          '#ff6e2e',
+        );
+        this.cameras.main.shake(80, 0.005);
+        this.applyEnemyCloseHit(sp.x, sp.y - 42, st.facing, 116, 86, 320, 'BASHED!');
+        break;
+      }
+
+      case 'hammer_smash': {
+        actor.animLockTimer = 0.44;
+        sp.play(`enemy-${st.kind}-throw`, true);
+        sp.setScale(1.25, 0.8);
+        this.spawnCallout(sp.x, sp.y - 114, 'HAMMER SMASH!', '#ff5238');
+        this.triggerEnemyGroundSlam(sp.x + st.facing * 42, sp.y, 128);
+        break;
+      }
+
+      case 'dive_talon': {
+        actor.diveTimer = 0.56;
+        actor.animLockTimer = 0.56;
+        sp.play(`enemy-${st.kind}-lunge`, true);
+        this.sfx.play('dash', 0.72, 40, 140);
+        this.spawnCallout(sp.x, sp.y - 84, 'TALON DIVE!', '#f6d58e');
+        const slash = this.add
+          .image(sp.x + st.facing * 24, sp.y - 24, 'enemy-claw-slash')
+          .setDepth(16)
+          .setFlipX(st.facing === -1)
+          .setScale(1.25);
+        this.tweens.add({
+          targets: slash,
+          x: slash.x + st.facing * 64,
+          y: slash.y + 42,
+          alpha: 0,
+          duration: 260,
+          onComplete: () => slash.destroy(),
+        });
+        break;
+      }
+
+      case 'lunge_bite': {
+        st.lungeTimer = 0.34;
+        actor.animLockTimer = 0.38;
+        sp.play(`enemy-${st.kind}-lunge`, true);
+        sp.setScale(1.18, 0.88);
+        if (body.blocked.down) body.setVelocityY(-185);
+        this.sfx.play('dash', 0.65, 50, -120);
+        this.spawnDust(sp.x - st.facing * 12, sp.y - 4, 5);
+        this.spawnCallout(
+          sp.x,
+          sp.y - 88,
+          st.kind === 'croc' ? 'AMBUSH!' : 'SAVAGE LUNGE!',
+          st.kind === 'croc' ? '#4be35d' : '#ff5238',
+        );
+        // Crimson claw slash arc right in front of the lunging enemy
+        const claw = this.add
+          .image(sp.x + st.facing * 26, sp.y - 36, 'enemy-claw-slash')
+          .setDepth(15)
+          .setFlipX(st.facing === -1)
+          .setScale(1.1);
+        this.tweens.add({
+          targets: claw,
+          x: claw.x + st.facing * 42,
+          alpha: 0,
+          scale: 1.35,
+          duration: 210,
+          ease: 'Quad.easeOut',
+          onComplete: () => claw.destroy(),
+        });
+        break;
+      }
+
+      case 'leap_slam': {
+        actor.leapSlamActive = true;
+        actor.wasAirborne = false;
+        actor.animLockTimer = 0.55;
+        sp.play(`enemy-${st.kind}-lunge`, true);
+        sp.setScale(0.86, 1.2);
+        this.spawnDust(sp.x, sp.y - 4, 6);
+        const jumpVx = Phaser.Math.Clamp(dx * 1.45, -290, 290);
+        body.setVelocity(jumpVx, -445);
+        this.sfx.play('jump', 0.65, 40, -160);
+        this.spawnCallout(sp.x, sp.y - 94, 'LEAP SLAM!', '#ff6e2e');
+        break;
+      }
+
+      case 'spread_burst': {
+        actor.animLockTimer = 0.3;
+        this.playEnemyShootEffects(actor, sp.x + st.facing * 24, sp.y - 42);
+        this.spawnCallout(sp.x, sp.y - 88, 'SPREAD SHOT!', '#f6c95e');
+        this.fireEnemySpread(sp.x + st.facing * 22, sp.y - 42, dx, dy, 3, 28, 300);
+        break;
+      }
+
+      case 'rapid_burst': {
+        const shots = st.kind === 'buffalo' ? 4 : 3;
+        actor.animLockTimer = shots * 0.11 + 0.16;
+        this.spawnCallout(sp.x, sp.y - 88, 'BURST FIRE!', '#ff8a6b');
+        this.fireEnemyAimedBurst(
+          actor,
+          sp.x + st.facing * 22,
+          sp.y - 42,
+          dx,
+          dy,
+          shots,
+          st.kind === 'buffalo' ? 320 : 300,
+        );
+        break;
+      }
+
+      case 'frag_grenade': {
+        actor.animLockTimer = 0.34;
+        sp.play(`enemy-${st.kind}-throw`, true);
+        sp.setAngle(st.facing * 12);
+        sp.setScale(1.12, 0.92);
+        this.launchArcProjectile(
+          sp.x + st.facing * 16,
+          sp.y - 44,
+          this.player.x,
+          this.player.y - 12,
+          'grenade',
+        );
         this.spawnCallout(sp.x, sp.y - 88, 'FRAG OUT!', '#f6d58e');
-      } else {
-        this.fireEnemyShot(sp.x + st.facing * 22, sp.y - 42, dx, dy, 'hyena');
+        break;
       }
-      return;
-    }
 
-    if (st.kind === 'vulture') {
-      this.fireEnemyShot(sp.x + st.facing * 20, sp.y - 42, dx, dy, 'vulture');
-      // Swoop to a new aerial altitude vantage + drop a burning flare every other shot
-      actor.targetY = Phaser.Math.Between(FLOOR_Y - 360, FLOOR_Y - 245);
-      if (alt) {
+      case 'flame_arc': {
+        actor.animLockTimer = 0.34;
+        sp.play(`enemy-${st.kind}-throw`, true);
+        sp.setAngle(st.facing * 12);
+        sp.setScale(1.12, 0.92);
+        this.spawnSparks(sp.x + st.facing * 16, sp.y - 48, 0xffa62b, 5);
+        this.launchArcProjectile(
+          sp.x + st.facing * 16,
+          sp.y - 46,
+          this.player.x,
+          this.player.y - 8,
+          'firebomb',
+        );
+        this.spawnCallout(sp.x, sp.y - 90, 'FIREBOMB!', '#ff8a3d');
+        break;
+      }
+
+      case 'sniper_shot': {
+        actor.animLockTimer = 0.28;
+        this.playEnemyShootEffects(actor, sp.x + st.facing * 20, sp.y - 42);
+        this.fireEnemyShot(sp.x + st.facing * 20, sp.y - 42, dx, dy, 'vulture');
+        actor.targetY = Phaser.Math.Between(FLOOR_Y - 265, FLOOR_Y - 175);
+        break;
+      }
+
+      case 'aerial_flare': {
+        actor.animLockTimer = 0.28;
+        sp.play(`enemy-${st.kind}-throw`, true);
         this.dropAerialFlare(sp.x, sp.y - 16);
+        actor.targetY = Phaser.Math.Between(FLOOR_Y - 265, FLOOR_Y - 175);
+        this.spawnCallout(sp.x, sp.y - 82, 'FLARE DROP!', '#ff5238');
+        break;
       }
-      return;
-    }
 
-    if (st.kind === 'buffalo') {
-      if (alt && Math.abs(dy) < 90) {
-        // Unstoppable Horn Charge!
+      case 'horn_charge': {
         actor.chargeTimer = 0.72;
+        actor.animLockTimer = 0.72;
+        sp.play(`enemy-${st.kind}-lunge`, true);
+        sp.setScale(1.14, 0.9);
         this.spawnCallout(sp.x, sp.y - 104, 'HORN CHARGE!', '#e85d35');
         this.cameras.main.shake(60, 0.003);
-      } else {
-        this.fireEnemyShot(sp.x + st.facing * 26, sp.y - 46, dx, dy, 'buffalo');
+        break;
       }
-      return;
-    }
 
-    if (st.kind === 'croc') {
-      if (dist < 210) {
-        // Sudden leaping machete ambush lunge!
-        st.lungeTimer = 0.34;
-        const body = sp.body as Phaser.Physics.Arcade.Body;
-        if (body.blocked.down) body.setVelocityY(-240);
-        this.spawnCallout(sp.x, sp.y - 88, 'AMBUSH!', '#4be35d');
-      } else {
-        // Throws green poison gas trap canister!
-        this.launchArcProjectile(sp.x + st.facing * 16, sp.y - 40, this.player.x, this.player.y - 8, 'poison');
+      case 'gas_trap': {
+        actor.animLockTimer = 0.34;
+        sp.play(`enemy-${st.kind}-throw`, true);
+        sp.setAngle(st.facing * 12);
+        this.launchArcProjectile(
+          sp.x + st.facing * 16,
+          sp.y - 40,
+          this.player.x,
+          this.player.y - 8,
+          'poison',
+        );
         this.spawnCallout(sp.x, sp.y - 88, 'GAS TRAP!', '#4be35d');
+        break;
       }
-      return;
-    }
 
-    if (st.kind === 'rhino') {
-      if (alt) {
-        // Shoulder Mortar Barrage (2 high-arcing shells!)
+      case 'mortar_barrage': {
+        actor.animLockTimer = 0.55;
+        sp.play(`enemy-${st.kind}-throw`, true);
+        sp.setScale(1.08, 0.92);
         this.spawnCallout(sp.x, sp.y - 110, 'MORTAR BARRAGE!', '#ff5238');
-        this.launchArcProjectile(sp.x - st.facing * 12, sp.y - 88, this.player.x - 36, this.player.y, 'mortar');
+        this.launchArcProjectile(
+          sp.x - st.facing * 12,
+          sp.y - 88,
+          this.player.x - 36,
+          this.player.y,
+          'mortar',
+        );
         this.time.delayedCall(260, () => {
           if (actor.state.alive) {
-            this.launchArcProjectile(sp.x - st.facing * 12, sp.y - 88, this.player.x + 48, this.player.y, 'mortar');
+            sp.play(`enemy-${st.kind}-throw`, true);
+            this.launchArcProjectile(
+              sp.x - st.facing * 12,
+              sp.y - 88,
+              this.player.x + 48,
+              this.player.y,
+              'mortar',
+            );
           }
         });
-      } else {
-        // Shield-Bash Charging Rampage!
+        break;
+      }
+
+      case 'shield_rampage': {
         actor.chargeTimer = 0.85;
+        actor.animLockTimer = 0.85;
+        sp.play(`enemy-${st.kind}-lunge`, true);
+        sp.setScale(1.14, 0.9);
         this.spawnCallout(sp.x, sp.y - 110, 'RAMPAGE!', '#ff5238');
         this.cameras.main.shake(80, 0.004);
+        break;
+      }
+    }
+  }
+
+  private applyEnemyCloseHit(
+    originX: number,
+    originY: number,
+    dir: -1 | 1,
+    reachX: number,
+    reachY: number,
+    knockbackX: number,
+    hitText: string,
+  ): void {
+    const dx = this.player.x - originX;
+    const dy = Math.abs(this.player.y - 32 - originY);
+    const inFront = Math.sign(dx) === dir || Math.abs(dx) < 34;
+    if (!inFront || Math.abs(dx) > reachX || dy > reachY) return;
+
+    if (this.ctrl.dodgeInvulnTimer > 0) {
+      this.dodgeCount += 1;
+      this.registry.set('dodges', this.dodgeCount);
+      this.spawnCallout(this.player.x, this.player.y - 82, 'DODGED!', '#f6d58e');
+    } else if (this.hitFlashTimer <= 0) {
+      this.hitFlashTimer = 0.3;
+      this.ctrl.vx = dir * knockbackX;
+      this.sfx.play('blood_hit', 0.72);
+      this.cameras.main.shake(95, 0.006);
+      this.spawnCallout(this.player.x, this.player.y - 82, hitText, '#ff4d4d');
+    }
+  }
+
+  private playEnemyShootEffects(actor: EnemyActor, muzzleX: number, muzzleY: number): void {
+    const st = actor.state;
+    const sp = actor.sprite;
+    sp.play(`enemy-${st.kind}-shoot`, true);
+    // Crisp recoil kickback that smoothly eases back in stepEnemies
+    sp.setScale(0.92, 1.08);
+    sp.setAngle(-st.facing * 8);
+
+    // Muzzle flash sprite
+    const flash = this.add
+      .image(muzzleX + st.facing * 6, muzzleY, 'muzzle-flash')
+      .setDepth(16)
+      .setFlipX(st.facing === -1)
+      .setScale(0.95);
+    this.tweens.add({
+      targets: flash,
+      alpha: 0,
+      scale: 1.3,
+      duration: 85,
+      onComplete: () => flash.destroy(),
+    });
+
+    // Ejecting spinning brass shell casing
+    const shell = this.add.image(muzzleX - st.facing * 6, muzzleY - 4, 'shell-casing').setDepth(15);
+    this.tweens.add({
+      targets: shell,
+      x: shell.x - st.facing * Phaser.Math.Between(16, 30),
+      y: shell.y - Phaser.Math.Between(14, 24),
+      angle: Phaser.Math.Between(-240, 240),
+      alpha: 0,
+      duration: 280,
+      ease: 'Quad.easeOut',
+      onComplete: () => shell.destroy(),
+    });
+  }
+
+  private spawnEnemyAfterimage(sp: Phaser.Physics.Arcade.Sprite, tint: number): void {
+    const ghost = this.add
+      .sprite(sp.x, sp.y, sp.texture.key, sp.frame.name)
+      .setOrigin(0.5, 1)
+      .setFlipX(sp.flipX)
+      .setAngle(sp.angle)
+      .setScale(sp.scaleX, sp.scaleY)
+      .setTint(tint)
+      .setAlpha(0.42)
+      .setDepth(sp.depth - 1);
+    this.tweens.add({
+      targets: ghost,
+      alpha: 0,
+      duration: 150,
+      onComplete: () => ghost.destroy(),
+    });
+  }
+
+  private triggerEnemyGroundSlam(x: number, y: number, radius: number): void {
+    this.sfx.play('explosion', 0.72, 40, -140);
+    this.spawnDust(x, y - 4, 10);
+    this.cameras.main.shake(95, 0.006);
+    const wave = this.add
+      .ellipse(x, y - 6, radius * 1.4, 30, 0xe85d35, 0.52)
+      .setStrokeStyle(3, 0xfff4c2)
+      .setDepth(15);
+    this.tweens.add({
+      targets: wave,
+      scaleX: 1.45,
+      scaleY: 0.6,
+      alpha: 0,
+      duration: 240,
+      ease: 'Quad.easeOut',
+      onComplete: () => wave.destroy(),
+    });
+
+    const dist = Phaser.Math.Distance.Between(x, y - 10, this.player.x, this.player.y - 24);
+    if (dist <= radius) {
+      if (this.ctrl.dodgeInvulnTimer > 0) {
+        this.dodgeCount += 1;
+        this.registry.set('dodges', this.dodgeCount);
+        this.spawnCallout(this.player.x, this.player.y - 80, 'SLAM DODGE!', '#f6d58e');
+      } else if (this.hitFlashTimer <= 0) {
+        this.hitFlashTimer = 0.28;
+        this.sfx.play('blood_hit', 0.7);
+        this.spawnCallout(this.player.x, this.player.y - 80, 'SLAMMED!', '#ff4d4d');
+      }
+    }
+  }
+
+  private fireEnemySpread(
+    x: number,
+    y: number,
+    dx: number,
+    dy: number,
+    pellets: number,
+    spreadDeg: number,
+    speed: number,
+  ): void {
+    this.sfx.play('gun_shotgun', 0.55, 50, -80);
+    const baseAngle = Math.atan2(dy, dx);
+    const offsets = computePelletAngles(pellets, spreadDeg);
+    for (const deg of offsets) {
+      const b = this.enemyBullets.get(x, y) as Phaser.Physics.Arcade.Image | null;
+      if (!b) continue;
+      b.enableBody(true, x, y, true, true);
+      b.setDepth(11);
+      const body = b.body as Phaser.Physics.Arcade.Body;
+      body.setAllowGravity(false);
+      const { vx, vy } = computeShotVelocity(baseAngle, deg, speed);
+      b.setVelocity(vx, vy);
+      b.setFlipX(vx < 0);
+    }
+  }
+
+  private fireEnemyAimedBurst(
+    actor: EnemyActor,
+    x: number,
+    y: number,
+    dx: number,
+    dy: number,
+    count: number,
+    speed: number,
+  ): void {
+    const baseAngle = Math.atan2(dy, dx);
+    for (let i = 0; i < count; i++) {
+      this.time.delayedCall(i * 105, () => {
+        if (!actor.state.alive) return;
+        const b = this.enemyBullets.get(x, y) as Phaser.Physics.Arcade.Image | null;
+        if (!b) return;
+        this.playEnemyShootEffects(actor, x, y);
+        this.sfx.play('gun_smg', 0.45, 50, -120);
+        b.enableBody(true, x, y, true, true);
+        b.setDepth(11);
+        const body = b.body as Phaser.Physics.Arcade.Body;
+        body.setAllowGravity(false);
+        const { vx, vy } = computeShotVelocity(baseAngle, Phaser.Math.Between(-3, 3), speed);
+        b.setVelocity(vx, vy);
+        b.setFlipX(vx < 0);
+      });
+    }
+  }
+
+  private spawnFirePatch(x: number, y: number): void {
+    const graphic = this.add.ellipse(x, y - 6, 76, 18, 0xe85d35, 0.72).setDepth(13);
+    const core = this.add.ellipse(x, y - 8, 46, 11, 0xfff4c2, 0.82).setDepth(14);
+    this.sfx.play('explosion', 0.6, 50, 120);
+    this.spawnSparks(x, y - 10, 0xffa62b, 10);
+    this.firePatches.push({
+      x,
+      y: y - 6,
+      radius: 42,
+      ttl: 3.2,
+      tickTimer: 0,
+      graphic,
+      core,
+    });
+  }
+
+  private stepFirePatches(dt: number): void {
+    for (let i = this.firePatches.length - 1; i >= 0; i--) {
+      const f = this.firePatches[i];
+      f.ttl -= dt;
+      f.tickTimer = Math.max(0, f.tickTimer - dt);
+      const pulse = 0.85 + Math.sin(this.time.now * 0.025 + i) * 0.15;
+      f.graphic.setScale(pulse, 0.9 + (1 - pulse)).setAlpha(Math.min(0.75, f.ttl * 0.35));
+      f.core.setScale(pulse * 0.95, 1.15 - pulse * 0.2).setAlpha(Math.min(0.85, f.ttl * 0.4));
+
+      const dist = Phaser.Math.Distance.Between(f.x, f.y, this.player.x, this.player.y - 12);
+      if (dist <= f.radius && f.tickTimer <= 0 && this.ctrl.dodgeInvulnTimer <= 0) {
+        f.tickTimer = 0.5;
+        this.hitFlashTimer = 0.16;
+        this.spawnCallout(this.player.x, this.player.y - 80, 'BURNING!', '#ff8a3d');
+      }
+
+      if (f.ttl <= 0) {
+        f.graphic.destroy();
+        f.core.destroy();
+        this.firePatches.splice(i, 1);
       }
     }
   }
@@ -1249,9 +2341,16 @@ export default class TestbedScene extends Phaser.Scene {
     originY: number,
     targetX: number,
     targetY: number,
-    kind: 'grenade' | 'mortar' | 'poison',
+    kind: 'grenade' | 'mortar' | 'poison' | 'firebomb',
   ): void {
-    const tex = kind === 'grenade' ? 'proj-grenade' : kind === 'mortar' ? 'proj-mortar' : 'proj-poison';
+    const tex =
+      kind === 'grenade'
+        ? 'proj-grenade'
+        : kind === 'mortar'
+          ? 'proj-mortar'
+          : kind === 'firebomb'
+            ? 'proj-firebomb'
+            : 'proj-poison';
     const gravity = kind === 'mortar' ? 920 : 860;
     const flightTime = kind === 'mortar' ? 1.05 : 0.72;
     const { vx, vy } = computeArcVelocity(originX, originY, targetX, targetY, flightTime, gravity);
@@ -1289,6 +2388,8 @@ export default class TestbedScene extends Phaser.Scene {
 
       if (kind === 'poison') {
         this.spawnGasCloud(ex, ey);
+      } else if (kind === 'firebomb') {
+        this.spawnFirePatch(ex, ey);
       } else {
         this.triggerExplosion(ex, ey, kind === 'mortar' ? 68 : 54);
       }
@@ -1319,6 +2420,23 @@ export default class TestbedScene extends Phaser.Scene {
     this.spawnSparks(x, y, 0xf6c95e, 14);
     this.spawnSparks(x, y, 0xe85d35, 10);
     this.cameras.main.shake(95, 0.006);
+
+    // Blast nearby dead carcasses radially outward with physical spin!
+    for (const piece of this.gorePieces) {
+      if (!piece.sprite.active) continue;
+      const b = piece.body;
+      const d = Phaser.Math.Distance.Between(x, y, b.x, b.y);
+      if (d <= radius * 1.65) {
+        const pushDir = b.x >= x ? 1 : -1;
+        const strength = Math.max(0.35, 1 - d / (radius * 1.65));
+        applyCarcassImpulse(
+          b,
+          pushDir * (220 + 240 * strength),
+          -(260 + 240 * strength),
+          pushDir * Phaser.Math.Between(360, 720),
+        );
+      }
+    }
 
     const dist = Phaser.Math.Distance.Between(x, y, this.player.x, this.player.y - 32);
     if (dist <= radius) {
@@ -1453,6 +2571,7 @@ export default class TestbedScene extends Phaser.Scene {
     if (Phaser.Input.Keyboard.JustDown(this.keyEsc)) {
       const nextPaused = !Boolean(this.registry.get('paused'));
       this.registry.set('paused', nextPaused);
+      this.music.setPaused(nextPaused);
       if (nextPaused) {
         this.physics.world.pause();
       } else {
@@ -1481,6 +2600,7 @@ export default class TestbedScene extends Phaser.Scene {
     // Mute toggle (M)
     if (Phaser.Input.Keyboard.JustDown(this.keyM)) {
       const muted = this.sfx.toggleMute();
+      this.music.setMuted(muted);
       this.spawnCallout(this.player.x, this.player.y - 82, muted ? 'AUDIO MUTED' : 'AUDIO ON', '#a4e0de');
     }
 
@@ -1598,13 +2718,88 @@ export default class TestbedScene extends Phaser.Scene {
       this.ctrl = createControllerState();
     }
 
-    // Gun aiming & firing (when gunEnabled), OR Kazi's Combat Knife Chop melee slash (default!)
+    // Gun aiming & firing (when gunEnabled), OR Kazi's Combat Knife Chop melee combo + Slice & Dice flurry!
     this.fireCooldown = Math.max(0, this.fireCooldown - dt);
     this.meleeCooldown = Math.max(0, this.meleeCooldown - dt);
+    this.slicePoseTimer = Math.max(0, this.slicePoseTimer - dt);
     this.gunRecoilX = Math.max(0, this.gunRecoilX - dt * 42);
     this.aimGraphics.clear();
 
-    if (this.gunEnabled) {
+    // Direct Hero Chain Attack trigger (V, C, or Right-Click) — works in both Melee and Gun modes!
+    const rightMouseDown = this.input.activePointer.rightButtonDown();
+    const rightMouseJustPressed = rightMouseDown && !this.rightMouseWasDown;
+    this.rightMouseWasDown = rightMouseDown;
+    const wantsSliceAndDice =
+      Phaser.Input.Keyboard.JustDown(this.keyV) ||
+      Phaser.Input.Keyboard.JustDown(this.keyC) ||
+      rightMouseJustPressed;
+    if (wantsSliceAndDice) {
+      const meleeProfile = getHeroMeleeProfile(this.profile.id);
+      const strike = triggerHeroChain(this.sliceState, this.profile.id, this.ctrl.facing);
+      if (strike) {
+        this.gunSprite.setVisible(false);
+        this.spawnCallout(
+          this.player.x,
+          this.player.y - 94,
+          `${meleeProfile.chainName}!`,
+          meleeProfile.accentHex,
+        );
+        this.executeSliceStrike(strike);
+      }
+    }
+
+    // Step active Hero Chain strikes
+    const sliceStep = stepSliceAndDice(this.sliceState, dt);
+    if (sliceStep.strike) {
+      this.executeSliceStrike(sliceStep.strike);
+    }
+    if (sliceStep.finished) {
+      this.bladeSprite.setVisible(false);
+      this.player.setScale(1, 1);
+      this.gunSprite.setVisible(this.gunEnabled);
+    }
+    if (this.sliceState.active) {
+      const chainCfg = getHeroMeleeProfile(this.sliceState.heroId).chain;
+      body.setVelocityX(this.sliceState.facing * chainCfg.lungeSpeedX);
+      this.player.setFlipX(this.sliceState.facing === -1);
+    }
+
+    // Jalia's buoyant Talon Flutter-Glide wind stream, wing-bank tilt & crest feathers!
+    if (this.ctrl.isGliding && this.profile.id === 'jalia') {
+      this.glideWind
+        .setVisible(true)
+        .setPosition(this.player.x, this.player.y - 12 + Math.sin(this.time.now * 0.018) * 3)
+        .setScale(1 + Math.sin(this.time.now * 0.024) * 0.12, 1)
+        .setAlpha(0.68);
+      this.player.setAngle(Phaser.Math.Clamp(this.ctrl.vx * 0.03, -12, 12));
+      this.glideFeatherTimer -= dt;
+      if (this.glideFeatherTimer <= 0) {
+        this.glideFeatherTimer = 0.085;
+        const f = this.add
+          .image(
+            this.player.x - this.ctrl.facing * Phaser.Math.Between(6, 18),
+            this.player.y - Phaser.Math.Between(24, 48),
+            'jalia-feather',
+          )
+          .setDepth(9)
+          .setAngle(Phaser.Math.Between(-35, 35));
+        this.tweens.add({
+          targets: f,
+          x: f.x - this.ctrl.facing * Phaser.Math.Between(18, 42),
+          y: f.y + Phaser.Math.Between(12, 28),
+          angle: f.angle + Phaser.Math.Between(-90, 90),
+          alpha: 0,
+          duration: 460,
+          ease: 'Sine.easeOut',
+          onComplete: () => f.destroy(),
+        });
+      }
+    } else {
+      if (this.glideWind.visible) this.glideWind.setVisible(false);
+      if (this.player.angle !== 0) this.player.setAngle(0);
+    }
+
+    if (this.gunEnabled && !this.sliceState.active) {
       const gunOriginX = this.player.x + this.ctrl.facing * 8;
       const gunOriginY = this.player.y - 34;
 
@@ -1644,7 +2839,7 @@ export default class TestbedScene extends Phaser.Scene {
       this.gunSprite.setFlipX(false);
       this.gunSprite.setFlipY(aimLeft);
       this.gunSprite.setRotation(this.aimAngle);
-    } else {
+    } else if (!this.sliceState.active) {
       const wantsChop =
         Phaser.Input.Keyboard.JustDown(this.keyJ) ||
         Phaser.Input.Keyboard.JustDown(this.keyF) ||
@@ -1656,8 +2851,36 @@ export default class TestbedScene extends Phaser.Scene {
 
     // Juice, SFX & callouts
     if (events.jumped) {
-      this.sfx.play('jump', 0.55);
-      this.spawnDust(this.player.x, this.player.y - 4, 4);
+      this.sfx.play('jump', 0.55, 35, this.profile.id === 'jalia' && !body.blocked.down ? 160 : 0);
+      if (this.profile.id === 'jalia' && !body.blocked.down) {
+        // Golden wing-flap updraft burst when Jalia climbs higher in mid-air!
+        const flapRing = this.add
+          .ellipse(this.player.x, this.player.y - 8, 52, 16, 0xfff3d1, 0.55)
+          .setDepth(9);
+        this.tweens.add({
+          targets: flapRing,
+          scaleX: 1.5,
+          alpha: 0,
+          duration: 180,
+          onComplete: () => flapRing.destroy(),
+        });
+        for (let i = 0; i < 3; i++) {
+          const f = this.add
+            .image(this.player.x + Phaser.Math.Between(-16, 16), this.player.y - 18, 'jalia-feather')
+            .setDepth(9);
+          this.tweens.add({
+            targets: f,
+            x: f.x + Phaser.Math.Between(-28, 28),
+            y: f.y + Phaser.Math.Between(14, 34),
+            angle: Phaser.Math.Between(-120, 120),
+            alpha: 0,
+            duration: 360,
+            onComplete: () => f.destroy(),
+          });
+        }
+      } else {
+        this.spawnDust(this.player.x, this.player.y - 4, 4);
+      }
     } else if (events.landed) {
       this.spawnDust(this.player.x, this.player.y - 4, 6);
     }
@@ -1758,6 +2981,12 @@ export default class TestbedScene extends Phaser.Scene {
     this.ctrl.airJumpsLeft = this.profile.movement.maxAirJumps;
     this.ctrl.dashTimer = 0;
     this.ctrl.dashCooldownTimer = 0;
+    this.sliceState = createSliceAndDiceState(id);
+    this.slicePoseTimer = 0;
+    this.bladeSprite.setTexture(getHeroMeleeProfile(id).weaponTexture).setVisible(false);
+    this.glideWind.setVisible(false);
+    this.player.setScale(1, 1).setAngle(0);
+    this.gunSprite.setVisible(this.gunEnabled);
 
     this.registry.set('character', this.profile);
     this.sfx.play('hero_switch', 0.6, 0);
@@ -1769,6 +2998,9 @@ export default class TestbedScene extends Phaser.Scene {
   private triggerHeroSignatureAbility(): void {
     const id = this.profile.id;
     const dir = this.ctrl.facing;
+
+    // Trigger this hero's unique serious wartime musical leitmotif on Shift / signature press!
+    this.music.triggerHeroTheme(id);
 
     if (id === 'mosi') {
       // Mosi Sapper: Plant blinking C4 Demo Charge!
@@ -1810,11 +3042,18 @@ export default class TestbedScene extends Phaser.Scene {
       this.spawnCallout(this.player.x, this.player.y - 96, 'TRUNK BLAST!', '#9ce8f5');
       this.cameras.main.shake(110, 0.007);
 
-      // Douse any toxic gas clouds in range!
+      // Douse any toxic gas clouds or firebomb patches in range!
       for (let i = this.gasClouds.length - 1; i >= 0; i--) {
         if (Phaser.Math.Distance.Between(bx, by, this.gasClouds[i].x, this.gasClouds[i].y) <= 150) {
           this.gasClouds[i].graphic.destroy();
           this.gasClouds.splice(i, 1);
+        }
+      }
+      for (let i = this.firePatches.length - 1; i >= 0; i--) {
+        if (Phaser.Math.Distance.Between(bx, by, this.firePatches[i].x, this.firePatches[i].y) <= 160) {
+          this.firePatches[i].graphic.destroy();
+          this.firePatches[i].core.destroy();
+          this.firePatches.splice(i, 1);
         }
       }
       // Smash enemies in front (bypasses Rhino shield!)
@@ -1838,8 +3077,22 @@ export default class TestbedScene extends Phaser.Scene {
         }
       }
     } else if (id === 'jalia') {
-      this.sfx.play('dash', 0.65);
-      this.spawnCallout(this.player.x, this.player.y - 82, 'TALON SWOOP!', '#d9c6a3');
+      const holdingUp = this.keyW.isDown || this.cursors.up.isDown;
+      if (holdingUp) {
+        // Updraft Wing-Ascent: rocket straight up to dogfight flying Vultures!
+        this.ctrl.dashTimer = 0.08;
+        this.ctrl.vy = -510;
+        this.ctrl.airJumpsLeft = Math.min(
+          this.profile.movement.maxAirJumps,
+          this.ctrl.airJumpsLeft + 1,
+        );
+        this.sfx.play('dash', 0.72, 30, 220);
+        this.spawnSparks(this.player.x, this.player.y - 18, 0xfff3d1, 10);
+        this.spawnCallout(this.player.x, this.player.y - 86, 'UPDRAFT ASCENT!', '#f6d58e');
+      } else {
+        this.sfx.play('dash', 0.65, 30, 90);
+        this.spawnCallout(this.player.x, this.player.y - 82, 'TALON SWOOP!', '#d9c6a3');
+      }
     } else if (id === 'zola') {
       this.sfx.play('dash', 0.72);
       this.spawnCallout(this.player.x, this.player.y - 78, 'ARMORED ROLL!', '#f6d58e');
@@ -1850,12 +3103,20 @@ export default class TestbedScene extends Phaser.Scene {
 
   private syncAnimation(): void {
     const id = this.profile.id;
+    if (this.sliceState.active || this.slicePoseTimer > 0) {
+      const attackKey = `${id}-dash`;
+      if (this.player.anims.currentAnim?.key !== attackKey) {
+        this.player.play(attackKey, true);
+      }
+      return;
+    }
     const map: Record<ControllerState['anim'], string> = {
       idle: `${id}-idle`,
       run: `${id}-run`,
       jump_rise: `${id}-jump-rise`,
       jump_apex: `${id}-jump-apex`,
       fall: `${id}-fall`,
+      glide: `${id}-glide`,
       dash: `${id}-dash`,
       wall_slide: `${id}-wall-slide`,
       wall_climb: `${id}-wall-climb`,

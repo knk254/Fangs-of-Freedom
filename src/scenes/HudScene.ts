@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { ROSTER, type CharacterProfile } from '../characters/roster.ts';
+import { getHeroMeleeProfile } from '../rules/combat.ts';
 
 const PIXEL_FONT = '"Press Start 2P", ui-monospace, Consolas, monospace';
 
@@ -112,7 +113,8 @@ export default class HudScene extends Phaser.Scene {
         this.weaponText.setText(String(this.registry.get('weapon') ?? 'SAVANNAH SMG'));
       } else {
         const cur = (this.registry.get('character') as CharacterProfile) ?? profile;
-        this.weaponText.setText(cur.abilityName);
+        const melee = getHeroMeleeProfile(cur.id);
+        this.weaponText.setText(melee.weaponClass);
       }
     };
     refreshSubLabel();
