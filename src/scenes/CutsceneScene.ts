@@ -134,49 +134,49 @@ export default class CutsceneScene extends Phaser.Scene {
         chapter: 'PROLOGUE I  //  THE GOLDEN PLAINS',
         speaker: 'NARRATOR',
         speakerColor: '#f6d58e',
-        text: 'FOR GENERATIONS THE GREAT SAVANNAH STOOD FREE — ITS ACACIA RIDGES, WATERING HOLES, AND BORDER TOWNS SHARED BY EVERY TRIBE UNDER ONE SUN.',
+        text: 'FOR GENERATIONS THE GREAT SAVANNAH STOOD FREE: ITS ACACIA RIDGES, WATERING HOLES, AND BORDER TOWNS SHARED BY EVERY TRIBE UNDER ONE SUN.',
         setup: () => this.buildSlideGoldenPlains(),
       },
       {
         chapter: 'PROLOGUE II  //  THE IRON HORN INVASION',
         speaker: 'NARRATOR',
         speakerColor: '#ff8a6b',
-        text: 'THEN CAME THE IRON HORN REGIME. HYENA MERCENARIES, CROC INFILTRATORS, BUFFALO GUNNERS, VULTURE SNIPERS, AND RHINO JUGGERNAUTS ROLLED SOUTH — SHELLING EVERY OUTPOST TO ASH.',
+        text: 'THEN CAME THE IRON HORN REGIME. HYENA MERCENARIES, CROC INFILTRATORS, BUFFALO GUNNERS, VULTURE SNIPERS, AND RHINO JUGGERNAUTS ROLLED SOUTH: SHELLING EVERY OUTPOST TO ASH.',
         setup: () => this.buildSlideOccupation(),
       },
       {
         chapter: 'PROLOGUE III  //  THE OATH ON THE RIDGE',
         speaker: 'KAZI [RECON SCOUT]',
         speakerColor: '#e8a846',
-        text: '"THEY THINK FIRE AND BARBED WIRE WILL BREAK US. THEY ARE WRONG. I FOUND FOUR FIGHTERS WHO REFUSE TO KNEEL — TOGETHER WE ARE THE FANGS OF FREEDOM."',
+        text: '"THEY THINK FIRE AND BARBED WIRE WILL BREAK US. THEY ARE WRONG. I FOUND FOUR FIGHTERS WHO REFUSE TO KNEEL: TOGETHER WE ARE THE FANGS OF FREEDOM."',
         setup: () => this.buildSlideKaziOath(),
       },
       {
         chapter: 'PROLOGUE IV  //  HAMMER AND POWDER',
         speaker: 'TEMBO & MOSI [BREACHER & SAPPER]',
         speakerColor: '#a7c97e',
-        text: 'TEMBO: "MY WARHAMMER WILL CRACK THEIR BUNKERS WIDE OPEN."   MOSI: "AND MY PICKAXE AND C4 CHARGES WILL TURN THEIR TRENCHES INTO CRATERS!"',
+        text: 'TEMBO: "MY WARHAMMER SMASHES THEIR BUNKERS TO DUST!"   MOSI: "MY IMPROVED DEMO BOMBS BLOW THE REST: AND WAIT TILL THE NEXT STAGE WHEN I DIG RIGHT UNDER THEIR BASE!"',
         setup: () => this.buildSlideTemboMosi(),
       },
       {
         chapter: 'PROLOGUE V  //  WINGS AND STEEL',
         speaker: 'JALIA & ZOLA [SKIRMISHER & VANGUARD]',
         speakerColor: '#d9c6a3',
-        text: 'JALIA: "THE SKY BELONGS TO US — NO VULTURE FLIES PAST MY SPEAR."   ZOLA: "LET THEM SHOOT. MY ARMORED ROLL AND SPIKED TONFAS WILL SHRED THEIR LINE."',
+        text: 'JALIA: "THE SKY BELONGS TO US: NO VULTURE FLIES PAST MY SPEAR."   ZOLA: "LET THEM SHOOT. MY ARMORED ROLL AND SPIKED TONFAS WILL SHRED THEIR LINE."',
         setup: () => this.buildSlideJaliaZola(),
       },
       {
         chapter: 'PROLOGUE VI  //  THE FIVE STAND TOGETHER',
         speaker: 'THE FANGS OF FREEDOM',
         speakerColor: '#f6d58e',
-        text: 'UNITED BENEATH THE BLOOD-RED DUSK, THE FIVE OUTCASTS MARCH INTO THE SCORCHED BORDERLANDS — WHERE REBEL SQUADS ALREADY CLASH AGAINST THE REGIME WALL.',
+        text: 'UNITED BENEATH THE BLOOD-RED DUSK, THE FIVE OUTCASTS MARCH INTO THE SCORCHED BORDERLANDS: WHERE REBEL SQUADS ALREADY CLASH AGAINST THE REGIME WALL.',
         setup: () => this.buildSlideSquadRises(),
       },
       {
         chapter: 'STAGE 1-1  //  SCORCHED BORDERLANDS',
         speaker: 'KAZI [RECON SCOUT]',
         speakerColor: '#ff5947',
-        text: '"REGIME PATROLS DEAD AHEAD! BLADES OUT, SQUAD — SLICE THROUGH THEIR VANGUARD AND TAKE BACK THE SAVANNAH!"',
+        text: '"REGIME PATROLS DEAD AHEAD! BLADES OUT, SQUAD: SLICE THROUGH THEIR VANGUARD AND TAKE BACK THE SAVANNAH!"',
         setup: () => this.buildSlideKaziPoint(),
       },
     ];
@@ -241,45 +241,200 @@ export default class CutsceneScene extends Phaser.Scene {
     const ground = this.add.rectangle(480, 386, 960, 62, 0x4b2819, 1);
     const sil = this.add.image(760, 366, 'flora-acacia-sil-2').setOrigin(0.5, 1).setScale(0.85);
     const ruins = this.add.image(690, 364, 'struct-tower-destroyed').setOrigin(0.5, 1).setScale(0.95);
-    const kazi = this.add.sprite(300, 378, 'kazi-sheet', 0).setOrigin(0.5, 1).setScale(1.65);
+    const kazi = this.add.sprite(290, 378, 'kazi-sheet', 0).setOrigin(0.5, 1).setScale(1.65);
     kazi.play('kazi-idle');
-    const blade = this.add.image(362, 318, 'weapon-kazi').setScale(1.45).setAngle(-18);
-    this.stageLayer.add([mesas, ground, sil, ruins, kazi, blade]);
-    this.tweens.add({ targets: blade, angle: 6, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
-    this.sfx.play('hero_switch', 0.45, 0);
+    const blade = this.add
+      .image(344, 316, 'weapon-kazi')
+      .setOrigin(0.18, 0.5)
+      .setScale(1.55)
+      .setAngle(-75);
+    const arc = this.add
+      .sprite(406, 312, 'slice-dice-sheet', 0)
+      .setScale(1.4)
+      .setAlpha(0);
+    this.stageLayer.add([mesas, ground, sil, ruins, kazi, blade, arc]);
+
+    // Kazi actively flourishes & slashes his Twin Combat Blade!
+    this.tweens.add({
+      targets: blade,
+      angle: 68,
+      delay: 320,
+      duration: 180,
+      ease: 'Cubic.easeOut',
+      yoyo: true,
+      hold: 350,
+      repeat: -1,
+      repeatDelay: 900,
+      onStart: () => {
+        kazi.play('kazi-dash', true);
+        arc.setAlpha(0.95).play('slice-arc-down');
+        this.tweens.add({ targets: arc, alpha: 0, duration: 220 });
+        this.sfx.play('dash', 0.45, 30);
+      },
+      onYoyo: () => {
+        kazi.play('kazi-idle', true);
+      },
+    });
   }
 
   private buildSlideTemboMosi(): void {
     this.clearStage();
     const mesas = this.add.tileSprite(0, 154, 960, 260, 'bg-mesas').setOrigin(0, 0);
     const ground = this.add.rectangle(480, 386, 960, 62, 0x4b2819, 1);
-    const bunker = this.add.image(760, 366, 'struct-bunker-damaged').setOrigin(0.5, 1).setScale(1.05);
-    const tembo = this.add.sprite(310, 378, 'tembo-sheet', 0).setOrigin(0.5, 1).setScale(1.38);
-    tembo.play('tembo-run');
-    const hammer = this.add.image(386, 306, 'weapon-tembo').setScale(1.35).setAngle(-35);
-    const mosi = this.add.sprite(540, 378, 'mosi-sheet', 0).setOrigin(0.5, 1).setScale(1.35);
+    const bunker = this.add.image(785, 366, 'struct-bunker-intact').setOrigin(0.5, 1).setScale(1.05);
+
+    // TEMBO wielding Siege Warhammer & SMASHING the ground with a seismic shockwave!
+    const tembo = this.add.sprite(250, 378, 'tembo-sheet', 0).setOrigin(0.5, 1).setScale(1.42);
+    tembo.play('tembo-idle');
+    const hammer = this.add
+      .image(304, 304, 'weapon-tembo')
+      .setOrigin(0.18, 0.5)
+      .setScale(1.45)
+      .setAngle(-115);
+    const quakeVfx = this.add
+      .sprite(386, 336, 'hero-vfx-sheet', 8)
+      .setScale(1.7)
+      .setAlpha(0);
+
+    // MOSI wielding Trench Pickaxe & planting an upgraded heavy C4 Satchel Bomb!
+    const mosi = this.add.sprite(540, 378, 'mosi-sheet', 0).setOrigin(0.5, 1).setScale(1.38);
     mosi.play('mosi-run');
-    const pick = this.add.image(596, 326, 'weapon-mosi').setScale(1.3).setAngle(-25);
-    this.stageLayer.add([mesas, ground, bunker, tembo, hammer, mosi, pick]);
-    this.tweens.add({ targets: [hammer, pick], angle: 25, duration: 550, yoyo: true, repeat: -1 });
-    this.sfx.play('trunk_blast', 0.45, 0);
+    const pick = this.add
+      .image(588, 326, 'weapon-mosi')
+      .setOrigin(0.18, 0.5)
+      .setScale(1.35)
+      .setAngle(-65);
+    const bomb = this.add
+      .rectangle(685, 356, 18, 12, 0x4c6b36, 1)
+      .setStrokeStyle(2, 0xff3b3b)
+      .setAlpha(0);
+    const blastRing = this.add
+      .circle(720, 342, 16, 0xff6e2e, 0)
+      .setStrokeStyle(4, 0xfff4c2, 0);
+
+    this.stageLayer.add([mesas, ground, bunker, quakeVfx, tembo, hammer, mosi, pick, bomb, blastRing]);
+
+    // Beat 1: Tembo swings his Siege Warhammer overhead -> SMASH!
+    this.tweens.add({
+      targets: hammer,
+      angle: 82,
+      delay: 280,
+      duration: 210,
+      ease: 'Quart.easeIn',
+      onStart: () => tembo.play('tembo-dash', true),
+      onComplete: () => {
+        quakeVfx.setAlpha(0.95).play('tembo-arc-quake');
+        this.tweens.add({ targets: quakeVfx, alpha: 0, scale: 2.1, duration: 360 });
+        this.sfx.play('explosion', 0.45, 40, -180);
+        this.cameras.main.shake(130, 0.005);
+        tembo.play('tembo-idle', true);
+      },
+    });
+
+    // Beat 2: Mosi swings his pickaxe, plants the heavy C4 satchel, leaps back, and DETONATES the bunker!
+    this.tweens.add({
+      targets: [mosi, pick],
+      x: '+=90',
+      delay: 400,
+      duration: 420,
+      ease: 'Quad.easeOut',
+      onComplete: () => {
+        this.tweens.add({ targets: pick, angle: 55, duration: 130, yoyo: true });
+        bomb.setAlpha(1);
+        this.tweens.add({ targets: bomb, alpha: 0.35, duration: 90, yoyo: true, repeat: 5 });
+        // Mosi leaps back from the armed bomb
+        this.tweens.add({
+          targets: [mosi, pick],
+          x: '-=75',
+          delay: 180,
+          duration: 320,
+          ease: 'Quad.easeOut',
+          onComplete: () => mosi.play('mosi-idle', true),
+        });
+        this.time.delayedCall(720, () => {
+          if (!bunker.active) return;
+          bomb.setVisible(false);
+          bunker.setTexture('struct-bunker-damaged');
+          blastRing.setFillStyle(0xff6e2e, 0.85).setStrokeStyle(4, 0xfff4c2, 0.95);
+          this.tweens.add({
+            targets: blastRing,
+            scale: 4.8,
+            alpha: 0,
+            duration: 320,
+            ease: 'Quad.easeOut',
+          });
+          this.sfx.play('explosion', 0.55, 40);
+          this.cameras.main.shake(160, 0.006);
+        });
+      },
+    });
   }
 
   private buildSlideJaliaZola(): void {
     this.clearStage();
     const mesas = this.add.tileSprite(0, 154, 960, 260, 'bg-mesas').setOrigin(0, 0);
     const ground = this.add.rectangle(480, 386, 960, 62, 0x4b2819, 1);
-    const jalia = this.add.sprite(310, 250, 'jalia-sheet', 0).setOrigin(0.5, 1).setScale(1.35);
+
+    // JALIA soaring with her Gale War-Spear & launching a golden thrust + cyclone!
+    const jalia = this.add.sprite(230, 244, 'jalia-sheet', 0).setOrigin(0.5, 1).setScale(1.38);
     jalia.play('jalia-glide');
-    const spear = this.add.image(368, 210, 'weapon-jalia').setScale(1.25).setAngle(12);
-    const wind = this.add.image(310, 240, 'glide-wind').setScale(1.3).setAlpha(0.7);
-    const zola = this.add.sprite(630, 378, 'zola-sheet', 0).setOrigin(0.5, 1).setScale(1.4);
+    const spear = this.add
+      .image(276, 206, 'weapon-jalia')
+      .setOrigin(0.18, 0.5)
+      .setScale(1.35)
+      .setAngle(10);
+    const wind = this.add.image(230, 236, 'glide-wind').setScale(1.35).setAlpha(0.75);
+    const spearFx = this.add.sprite(366, 208, 'hero-vfx-sheet', 3).setScale(1.45).setAlpha(0);
+
+    // ZOLA wielding Spiked Tonfas in a spinning Iron Cyclone deflecting enemy tracers!
+    const zola = this.add.sprite(580, 378, 'zola-sheet', 0).setOrigin(0.5, 1).setScale(1.42);
     zola.play('zola-dash');
-    const tonfa = this.add.image(690, 336, 'weapon-zola').setScale(1.35);
-    this.stageLayer.add([mesas, ground, wind, jalia, spear, zola, tonfa]);
-    this.tweens.add({ targets: [jalia, spear, wind], y: '+=16', duration: 900, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
-    this.tweens.add({ targets: [zola, tonfa], x: '+=44', duration: 750, yoyo: true, repeat: -1, ease: 'Quad.easeInOut' });
-    this.sfx.play('dash', 0.48, 30);
+    const tonfa = this.add
+      .image(626, 334, 'weapon-zola')
+      .setOrigin(0.2, 0.5)
+      .setScale(1.4);
+    const cycloneFx = this.add.sprite(636, 336, 'hero-vfx-sheet', 11).setScale(1.5).setAlpha(0);
+    const tracer = this.add.image(890, 334, 'tracer').setScale(1.6).setFlipX(true);
+
+    this.stageLayer.add([mesas, ground, wind, jalia, spear, spearFx, zola, tonfa, cycloneFx, tracer]);
+
+    // Jalia swoops forward and thrusts her Gale War-Spear!
+    this.tweens.add({
+      targets: [jalia, spear, wind],
+      x: '+=75',
+      y: '+=12',
+      duration: 620,
+      ease: 'Sine.easeInOut',
+      onComplete: () => {
+        this.tweens.add({ targets: spear, x: '+=46', duration: 120, yoyo: true });
+        spearFx.setPosition(spear.x + 86, spear.y).setAlpha(0.95).play('jalia-arc-thrust');
+        this.tweens.add({ targets: spearFx, x: '+=45', alpha: 0, duration: 240 });
+        this.sfx.play('dash', 0.45, 30, 140);
+      },
+    });
+
+    // Enemy tracer flies at Zola -> Zola spins his Spiked Tonfas & DEFLECTS it!
+    this.tweens.add({
+      targets: tracer,
+      x: 645,
+      delay: 420,
+      duration: 280,
+      onComplete: () => {
+        this.sfx.play('shield_clang', 0.65);
+        cycloneFx.setAlpha(0.95).play('zola-arc-cyclone');
+        this.tweens.add({ targets: tonfa, angle: 360, duration: 220 });
+        this.tweens.add({ targets: cycloneFx, alpha: 0, scale: 1.8, duration: 260 });
+        // Deflected tracer ricochets upward!
+        this.tweens.add({
+          targets: tracer,
+          x: 860,
+          y: 160,
+          angle: -38,
+          alpha: 0,
+          duration: 320,
+        });
+      },
+    });
   }
 
   private buildSlideSquadRises(): void {
@@ -326,24 +481,36 @@ export default class CutsceneScene extends Phaser.Scene {
 
     const kazi = this.add.sprite(280, 382, 'kazi-sheet', 0).setOrigin(0.5, 1).setScale(1.85);
     kazi.play('kazi-dash');
-    const slash = this.add.sprite(400, 314, 'slice-dice-sheet', 3).setScale(1.6).setAlpha(0);
+    const blade = this.add
+      .image(340, 320, 'weapon-kazi')
+      .setOrigin(0.18, 0.5)
+      .setScale(1.65)
+      .setAngle(-85);
+    const slash = this.add.sprite(430, 314, 'slice-dice-sheet', 3).setScale(1.75).setAlpha(0);
+    const hitmark = this.add.sprite(690, 318, 'slice-hitmark-sheet', 0).setScale(1.6).setAlpha(0);
     const hyena = this.add
       .sprite(720, 380, 'enemy-hyena-sheet', 0)
       .setOrigin(0.5, 1)
       .setFlipX(true)
       .setScale(1.55);
     hyena.play('enemy-hyena-spot');
-    this.stageLayer.add([kazi, slash, hyena]);
+    this.stageLayer.add([kazi, blade, slash, hitmark, hyena]);
 
-    this.tweens.add({ targets: kazi, x: 350, duration: 520, ease: 'Quad.easeOut' });
+    this.tweens.add({ targets: [kazi, blade], x: '+=85', duration: 480, ease: 'Quad.easeOut' });
+    this.tweens.add({ targets: blade, angle: 78, delay: 240, duration: 150, ease: 'Cubic.easeOut' });
     this.tweens.add({
       targets: slash,
       alpha: 0.95,
-      x: 435,
-      delay: 280,
-      duration: 180,
+      x: 475,
+      delay: 260,
+      duration: 190,
       yoyo: true,
-      onStart: () => slash.play('slice-arc-cross'),
+      onStart: () => {
+        slash.play('slice-arc-cross');
+        hitmark.setAlpha(1).play('slice-hitmark-anim');
+        hyena.play('enemy-hyena-hurt');
+        this.cameras.main.shake(110, 0.005);
+      },
     });
     this.sfx.play('dash', 0.65, 30);
   }

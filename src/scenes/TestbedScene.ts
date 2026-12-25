@@ -30,6 +30,14 @@ import {
   type WeaponMotion,
 } from '../rules/combat.ts';
 import {
+  createConduitPuzzle,
+  resetConduitPuzzle,
+  solveConduitBFS,
+  toggleTotem,
+  undoConduitMove,
+  type ConduitPuzzleState,
+} from '../rules/puzzle.ts';
+import {
   createControllerState,
   stepPlatformerController,
   type ControllerState,
@@ -99,6 +107,23 @@ interface CarcassActor {
   sprite: Phaser.GameObjects.Image;
   body: CarcassBody;
   bloodTrailTimer: number;
+}
+
+interface TotemVisual {
+  index: number;
+  x: number;
+  y: number;
+  sprite: Phaser.GameObjects.Image;
+  label: Phaser.GameObjects.Text;
+  hintRing: Phaser.GameObjects.Arc;
+}
+
+interface InGameCutsceneStep {
+  speaker: string;
+  color: string;
+  line: string;
+  focusX?: number;
+  onStart?: () => void;
 }
 
 interface FirePatch {
@@ -214,7 +239,28 @@ export default class TestbedScene extends Phaser.Scene {
   private keyH!: Phaser.Input.Keyboard.Key;
   private keyM!: Phaser.Input.Keyboard.Key;
   private keyEsc!: Phaser.Input.Keyboard.Key;
+  private keyE!: Phaser.Input.Keyboard.Key;
+  private keyU!: Phaser.Input.Keyboard.Key;
+  private keyBackspace!: Phaser.Input.Keyboard.Key;
+  private keyEnter!: Phaser.Input.Keyboard.Key;
   private key1!: Phaser.Input.Keyboard.Key;
+
+  // Stage 1 Conduit Puzzle & In-Game Cutscene state
+  private puzzle!: ConduitPuzzleState;
+  private totems: TotemVisual[] = [];
+  private conduitGraphics!: Phaser.GameObjects.Graphics;
+  private blastGate!: Phaser.Physics.Arcade.Image;
+  private blastGateCollider?: Phaser.Physics.Arcade.Collider;
+  private puzzleIntroPlayed = false;
+  private puzzleBanner!: Phaser.GameObjects.Text;
+  private interactPrompt!: Phaser.GameObjects.Text;
+  private cutsceneActive = false;
+  private cutsceneSteps: InGameCutsceneStep[] = [];
+  private cutsceneIndex = 0;
+  private cutsceneBox!: Phaser.GameObjects.Container;
+  private cutsceneSpeaker!: Phaser.GameObjects.Text;
+  private cutsceneBody!: Phaser.GameObjects.Text;
+  private stageClearedBanner!: Phaser.GameObjects.Container;
   private key2!: Phaser.Input.Keyboard.Key;
   private key3!: Phaser.Input.Keyboard.Key;
   private key4!: Phaser.Input.Keyboard.Key;
@@ -261,6 +307,12 @@ export default class TestbedScene extends Phaser.Scene {
     this.aimAngle = 0;
     this.useMouseAim = false;
     this.hitStopTimer = 0;
+    this.puzzle = createConduitPuzzle();
+    this.totems = [];
+    this.puzzleIntroPlayed = false;
+    this.cutsceneActive = false;
+    this.cutsceneSteps = [];
+    this.cutsceneIndex = 0;
 
     this.registry.set('character', this.profile);
     this.registry.set('anim', 'idle');
@@ -395,6 +447,8 @@ export default class TestbedScene extends Phaser.Scene {
     this.laserGraphics = this.add.graphics().setDepth(13);
     this.bgWar = new BackgroundWarSystem(this, this.sfx);
     this.spawnEnemies();
+    this.buildConduitPuzzleArea();
+    this.buildInGameCutsceneUI();
 
     // Camera follow
     this.cameras.main.setBounds(0, 0, WORLD_WIDTH, WORLD_HEIGHT);
@@ -423,6 +477,10 @@ export default class TestbedScene extends Phaser.Scene {
     this.keyH = kb.addKey(Phaser.Input.Keyboard.KeyCodes.H);
     this.keyM = kb.addKey(Phaser.Input.Keyboard.KeyCodes.M);
     this.keyEsc = kb.addKey(Phaser.Input.Keyboard.KeyCodes.ESC);
+    this.keyE = kb.addKey(Phaser.Input.Keyboard.KeyCodes.E);
+    this.keyU = kb.addKey(Phaser.Input.Keyboard.KeyCodes.U);
+    this.keyBackspace = kb.addKey(Phaser.Input.Keyboard.KeyCodes.BACKSPACE);
+    this.keyEnter = kb.addKey(Phaser.Input.Keyboard.KeyCodes.ENTER);
     this.key1 = kb.addKey(Phaser.Input.Keyboard.KeyCodes.ONE);
     this.key2 = kb.addKey(Phaser.Input.Keyboard.KeyCodes.TWO);
     this.key3 = kb.addKey(Phaser.Input.Keyboard.KeyCodes.THREE);
@@ -816,6 +874,12 @@ export default class TestbedScene extends Phaser.Scene {
             this.registry.set('kills', this.killCount);
             this.hitStopTimer = 0.045;
             this.spawnGoreExplosion(actor.sprite.x, actor.sprite.y - 36, actor.sprite.y, bDir);
+            this.spawnEnemyQuip(
+              actor.sprite.x,
+              actor.sprite.y - 106,
+              pickEnemyQuip(actor.state.kind, 'death', this.killCount),
+              '#ffe484',
+            );
             actor.sprite.disableBody(true, true);
             actor.hpBg.setVisible(false);
             actor.hpFill.setVisible(false);
@@ -871,6 +935,12 @@ export default class TestbedScene extends Phaser.Scene {
           this.hitStopTimer = 0.045;
           this.sfx.play('gore_kill', 0.85);
           this.spawnGoreExplosion(actor.sprite.x, actor.sprite.y - 36, actor.sprite.y, bDir);
+          this.spawnEnemyQuip(
+            actor.sprite.x,
+            actor.sprite.y - 106,
+            pickEnemyQuip(actor.state.kind, 'death', this.killCount),
+            '#ffe484',
+          );
           this.spawnCallout(actor.sprite.x, actor.sprite.y - 78, `${arch.name} OBLITERATED!`, '#ff4d4d');
           this.cameras.main.shake(130, 0.008);
           actor.sprite.disableBody(true, true);
@@ -1501,6 +1571,19 @@ export default class TestbedScene extends Phaser.Scene {
       const inFront = Math.sign(dx) === dir || Math.abs(dx) < 28;
       if (inFront && Math.abs(dx) <= reachX && dy <= reachY) {
         this.detonateFuelBarrel(barrel);
+      }
+    }
+
+    // Strike Savannah Conduit Totems with melee to flip their linked circuit!
+    if (!this.puzzle.solved) {
+      for (const totem of this.totems) {
+        const dx = totem.x - this.player.x;
+        const dy = Math.abs(totem.y - 28 - (this.player.y - 30));
+        const inFront = Math.sign(dx) === dir || Math.abs(dx) < 34;
+        if (inFront && Math.abs(dx) <= reachX && dy <= 88) {
+          this.activateConduitTotem(totem.index);
+          break;
+        }
       }
     }
 
@@ -2584,6 +2667,17 @@ export default class TestbedScene extends Phaser.Scene {
       return;
     }
 
+    // Active in-game cinematic cutscene: pause ALL physics & combat so puzzle can be explained calmly!
+    if (this.cutsceneActive) {
+      if (
+        Phaser.Input.Keyboard.JustDown(this.keySpace) ||
+        Phaser.Input.Keyboard.JustDown(this.keyEnter)
+      ) {
+        this.advanceInGameCutscene();
+      }
+      return;
+    }
+
     // Quick restart (respawns squad + enemies)
     if (Phaser.Input.Keyboard.JustDown(this.keyR)) {
       this.scene.restart();
@@ -2725,7 +2819,7 @@ export default class TestbedScene extends Phaser.Scene {
     this.gunRecoilX = Math.max(0, this.gunRecoilX - dt * 42);
     this.aimGraphics.clear();
 
-    // Direct Hero Chain Attack trigger (V, C, or Right-Click) — works in both Melee and Gun modes!
+    // Direct Hero Chain Attack trigger (V, C, or Right-Click): works in both Melee and Gun modes!
     const rightMouseDown = this.input.activePointer.rightButtonDown();
     const rightMouseJustPressed = rightMouseDown && !this.rightMouseWasDown;
     this.rightMouseWasDown = rightMouseDown;
@@ -2938,6 +3032,7 @@ export default class TestbedScene extends Phaser.Scene {
 
     this.syncAnimation();
     this.stepEnemies(dt);
+    this.stepConduitPuzzle();
     this.bgWar.update(dt);
     this.recycleOffscreenBullets();
 
@@ -3003,26 +3098,72 @@ export default class TestbedScene extends Phaser.Scene {
     this.music.triggerHeroTheme(id);
 
     if (id === 'mosi') {
-      // Mosi Sapper: Plant blinking C4 Demo Charge!
-      const cx = this.player.x;
-      const cy = this.player.y - 8;
-      const c4 = this.add.rectangle(cx, cy, 14, 10, 0x4c6b36, 1).setStrokeStyle(2, 0xff3b3b).setDepth(12);
-      this.tweens.add({ targets: c4, alpha: 0.35, duration: 120, yoyo: true, repeat: 8 });
-      this.spawnCallout(cx, cy - 28, 'DEMO CHARGE!', '#ff6e2e');
-      this.time.delayedCall(1050, () => {
+      // Mosi Sapper: Plant an upgraded Heavy Satchel Demo Bomb with countdown & blast-zone ring!
+      this.animateHeroWeapon('slam', dir, 170, false);
+      const cx = this.player.x + dir * 16;
+      const cy = this.player.y - 10;
+      const blastRadius = 152;
+
+      const c4 = this.add.rectangle(cx, cy, 18, 12, 0x4c6b36, 1).setStrokeStyle(2, 0xff3b3b).setDepth(12);
+      const led = this.add.circle(cx, cy - 2, 3, 0xff3b3b, 1).setDepth(13);
+      const zoneRing = this.add
+        .circle(cx, cy, blastRadius * 0.6, 0xff5947, 0.08)
+        .setStrokeStyle(2, 0xff8a3d, 0.65)
+        .setDepth(11);
+      const timerLbl = this.add
+        .text(cx, cy - 22, '3', {
+          fontFamily: 'ui-monospace, Consolas, monospace',
+          fontSize: '12px',
+          fontStyle: 'bold',
+          color: '#fff4c2',
+          stroke: '#14110e',
+          strokeThickness: 3,
+        })
+        .setOrigin(0.5)
+        .setDepth(16);
+
+      this.tweens.add({ targets: [c4, led], scale: 1.2, duration: 110, yoyo: true, repeat: 8 });
+      this.tweens.add({ targets: zoneRing, scale: 1.12, alpha: 0.22, duration: 240, yoyo: true, repeat: 3 });
+      this.spawnCallout(cx, cy - 42, 'SATCHEL BOMB!', '#ff8a3d');
+
+      this.time.delayedCall(340, () => {
+        if (timerLbl.active) {
+          timerLbl.setText('2').setColor('#ffb347');
+          this.sfx.play('hero_switch', 0.35, 0, 120);
+        }
+      });
+      this.time.delayedCall(680, () => {
+        if (timerLbl.active) {
+          timerLbl.setText('1').setColor('#ff4d4d');
+          this.sfx.play('hero_switch', 0.45, 0, 260);
+        }
+      });
+
+      this.time.delayedCall(1040, () => {
         c4.destroy();
-        this.triggerExplosion(cx, cy, 118);
+        led.destroy();
+        zoneRing.destroy();
+        timerLbl.destroy();
+        this.triggerExplosion(cx, cy, blastRadius);
+        this.spawnDust(cx, FLOOR_Y - 4, 14);
         for (const actor of this.enemies) {
           if (!actor.state.alive) continue;
-          if (Phaser.Math.Distance.Between(cx, cy, actor.sprite.x, actor.sprite.y - 34) <= 130) {
+          if (Phaser.Math.Distance.Between(cx, cy, actor.sprite.x, actor.sprite.y - 34) <= blastRadius + 18) {
             const bDir: -1 | 1 = actor.sprite.x >= cx ? 1 : -1;
-            const res = applyEnemyDamage(actor.state, 4, actor.state.facing);
-            this.spawnBloodSpray(actor.sprite.x, actor.sprite.y - 36, bDir, 12);
+            const res = applyEnemyDamage(actor.state, 5, actor.state.facing, true);
+            actor.sprite.setVelocity(bDir * 310, -220);
+            this.spawnBloodSpray(actor.sprite.x, actor.sprite.y - 36, bDir, 16);
             if (res.defeated) {
               this.killCount += 1;
               this.registry.set('kills', this.killCount);
-              this.hitStopTimer = 0.05;
+              this.hitStopTimer = 0.06;
               this.spawnGoreExplosion(actor.sprite.x, actor.sprite.y - 36, actor.sprite.y, bDir);
+              this.spawnEnemyQuip(
+                actor.sprite.x,
+                actor.sprite.y - 106,
+                pickEnemyQuip(actor.state.kind, 'death', this.killCount),
+                '#ffe484',
+              );
               actor.sprite.disableBody(true, true);
               actor.hpBg.setVisible(false);
               actor.hpFill.setVisible(false);
@@ -3033,41 +3174,56 @@ export default class TestbedScene extends Phaser.Scene {
         }
       });
     } else if (id === 'tembo') {
-      // Tembo Heavy Breacher: Pressurized Trunk Blast shockwave (clears gas + smashes enemies!)
+      // Tembo Heavy Breacher: Colossal Siege Warhammer SMASH + Pressurized Trunk Blast shockwave!
       this.sfx.play('trunk_blast', 0.85, 0);
+      this.animateHeroWeapon('slam', dir, 220, true);
       const bx = this.player.x + dir * 72;
       const by = this.player.y - 42;
-      const blast = this.add.ellipse(bx, by, 130, 56, 0x9ce8f5, 0.55).setDepth(15);
+      const blast = this.add.ellipse(bx, by, 138, 58, 0x9ce8f5, 0.55).setDepth(15);
       this.tweens.add({ targets: blast, scaleX: 1.5, alpha: 0, duration: 240, onComplete: () => blast.destroy() });
-      this.spawnCallout(this.player.x, this.player.y - 96, 'TRUNK BLAST!', '#9ce8f5');
-      this.cameras.main.shake(110, 0.007);
+      const quakeVfx = this.add
+        .sprite(bx, this.player.y - 34, 'hero-vfx-sheet', 8)
+        .setDepth(16)
+        .setFlipX(dir === -1)
+        .setScale(1.75);
+      quakeVfx.play('tembo-arc-quake');
+      this.tweens.add({ targets: quakeVfx, alpha: 0, scale: 2.1, duration: 280, onComplete: () => quakeVfx.destroy() });
+      this.spawnDust(bx, this.player.y - 4, 14);
+      this.spawnCallout(this.player.x, this.player.y - 98, 'BREACHER SMASH!', '#a7c97e');
+      this.cameras.main.shake(145, 0.009);
 
       // Douse any toxic gas clouds or firebomb patches in range!
       for (let i = this.gasClouds.length - 1; i >= 0; i--) {
-        if (Phaser.Math.Distance.Between(bx, by, this.gasClouds[i].x, this.gasClouds[i].y) <= 150) {
+        if (Phaser.Math.Distance.Between(bx, by, this.gasClouds[i].x, this.gasClouds[i].y) <= 155) {
           this.gasClouds[i].graphic.destroy();
           this.gasClouds.splice(i, 1);
         }
       }
       for (let i = this.firePatches.length - 1; i >= 0; i--) {
-        if (Phaser.Math.Distance.Between(bx, by, this.firePatches[i].x, this.firePatches[i].y) <= 160) {
+        if (Phaser.Math.Distance.Between(bx, by, this.firePatches[i].x, this.firePatches[i].y) <= 165) {
           this.firePatches[i].graphic.destroy();
           this.firePatches[i].core.destroy();
           this.firePatches.splice(i, 1);
         }
       }
-      // Smash enemies in front (bypasses Rhino shield!)
+      // Smash enemies in front (bypasses Rhino shield & launches them!)
       for (const actor of this.enemies) {
         if (!actor.state.alive) continue;
-        if (Phaser.Math.Distance.Between(bx, by, actor.sprite.x, actor.sprite.y - 36) <= 115) {
-          const res = applyEnemyDamage(actor.state, 3, actor.state.facing);
-          actor.sprite.setVelocityX(dir * 320);
-          this.spawnBloodSpray(actor.sprite.x, actor.sprite.y - 36, dir, 12);
+        if (Phaser.Math.Distance.Between(bx, by, actor.sprite.x, actor.sprite.y - 36) <= 135) {
+          const res = applyEnemyDamage(actor.state, 4, actor.state.facing, true);
+          actor.sprite.setVelocity(dir * 340, -210);
+          this.spawnBloodSpray(actor.sprite.x, actor.sprite.y - 36, dir, 14);
           if (res.defeated) {
             this.killCount += 1;
             this.registry.set('kills', this.killCount);
-            this.hitStopTimer = 0.05;
+            this.hitStopTimer = 0.06;
             this.spawnGoreExplosion(actor.sprite.x, actor.sprite.y - 36, actor.sprite.y, dir);
+            this.spawnEnemyQuip(
+              actor.sprite.x,
+              actor.sprite.y - 106,
+              pickEnemyQuip(actor.state.kind, 'death', this.killCount),
+              '#ffe484',
+            );
             actor.sprite.disableBody(true, true);
             actor.hpBg.setVisible(false);
             actor.hpFill.setVisible(false);
@@ -3212,6 +3368,431 @@ export default class TestbedScene extends Phaser.Scene {
         body.setAllowGravity(false);
         b.setVelocityX(-280);
       }
+    }
+  }
+
+  // --- STAGE 1-1 SAVANNAH CONDUIT PUZZLE & IN-GAME CUTSCENES ---
+
+  private buildConduitPuzzleArea(): void {
+    this.conduitGraphics = this.add.graphics().setDepth(6);
+
+    // Locked Iron Horn Armored Blast Gate guarding the northern road
+    this.blastGate = this.physics.add
+      .staticImage(2798, FLOOR_Y - 74, 'blast-gate-locked')
+      .setDepth(9);
+    this.blastGate.refreshBody();
+    this.blastGateCollider = this.physics.add.collider(this.player, this.blastGate);
+
+    // 5 Ancient Savannah Totem Relays (SUN, ACACIA, LION, SPEAR, DRUM)
+    const startX = 2360;
+    const spacing = 86;
+    this.totems = this.puzzle.specs.map((spec, idx) => {
+      const tx = startX + idx * spacing;
+      const ty = FLOOR_Y;
+      const sprite = this.add
+        .image(tx, ty, this.puzzle.lit[idx] ? 'totem-on' : 'totem-off')
+        .setOrigin(0.5, 1)
+        .setDepth(8);
+      const label = this.add
+        .text(tx, ty - 76, spec.symbol, {
+          fontFamily: 'ui-monospace, Consolas, monospace',
+          fontSize: '9px',
+          fontStyle: 'bold',
+          color: this.puzzle.lit[idx] ? '#fff4c2' : '#ff8a6b',
+          stroke: '#14110e',
+          strokeThickness: 3,
+        })
+        .setOrigin(0.5)
+        .setDepth(9);
+      const hintRing = this.add
+        .circle(tx, ty - 34, 24, 0xf6c95e, 0)
+        .setStrokeStyle(3, 0xfff4c2, 0.95)
+        .setDepth(9)
+        .setVisible(false);
+
+      // Allow player bullets to flip totems from a distance too!
+      const hitZone = this.physics.add.staticImage(tx, ty - 34, 'totem-off').setVisible(false);
+      hitZone.refreshBody();
+      this.physics.add.overlap(this.playerBullets, hitZone, (_zone, bulletObj) => {
+        const b = bulletObj as Phaser.Physics.Arcade.Image;
+        if (!b.active || this.puzzle.solved) return;
+        b.disableBody(true, true);
+        this.activateConduitTotem(idx);
+      });
+
+      return { index: idx, x: tx, y: ty, sprite, label, hintRing };
+    });
+
+    // Floating [E] FLIP prompt above nearest totem
+    this.interactPrompt = this.add
+      .text(0, 0, '[E] OR STRIKE', {
+        fontFamily: 'ui-monospace, Consolas, monospace',
+        fontSize: '10px',
+        fontStyle: 'bold',
+        color: '#fff4c2',
+        backgroundColor: '#16100cd9',
+        padding: { x: 5, y: 2 },
+      })
+      .setOrigin(0.5)
+      .setDepth(22)
+      .setVisible(false);
+
+    // Screen-fixed Conduit Puzzle HUD bar (visible when inside puzzle courtyard)
+    this.puzzleBanner = this.add
+      .text(480, 76, '', {
+        fontFamily: 'ui-monospace, Consolas, monospace',
+        fontSize: '11px',
+        fontStyle: 'bold',
+        color: '#f6d58e',
+        backgroundColor: '#16100ce0',
+        padding: { x: 10, y: 5 },
+        stroke: '#0d0907',
+        strokeThickness: 2,
+      })
+      .setOrigin(0.5, 0)
+      .setScrollFactor(0)
+      .setDepth(35)
+      .setVisible(false);
+
+    this.refreshConduitVisuals();
+  }
+
+  private buildInGameCutsceneUI(): void {
+    this.cutsceneBox = this.add.container(0, 0).setScrollFactor(0).setDepth(45).setVisible(false);
+    const topBar = this.add.rectangle(480, 26, 960, 52, 0x0d0907, 0.96);
+    const botBar = this.add.rectangle(480, 478, 960, 124, 0x0d0907, 0.96);
+    const lineTop = this.add.rectangle(480, 52, 960, 2, 0xe8a846, 1);
+    const lineBot = this.add.rectangle(480, 416, 960, 2, 0xe8a846, 1);
+    this.cutsceneSpeaker = this.add.text(36, 426, '', {
+      fontFamily: '"Press Start 2P", ui-monospace, Consolas, monospace',
+      fontSize: '11px',
+      color: '#f6d58e',
+    });
+    this.cutsceneBody = this.add.text(36, 448, '', {
+      fontFamily: '"Press Start 2P", ui-monospace, Consolas, monospace',
+      fontSize: '10px',
+      color: '#f5ead6',
+      wordWrap: { width: 888 },
+      lineSpacing: 7,
+    });
+    const nextHint = this.add
+      .text(928, 522, '[SPACE / CLICK] CONTINUE ▶', {
+        fontFamily: '"Press Start 2P", ui-monospace, Consolas, monospace',
+        fontSize: '8px',
+        color: '#a7c97e',
+      })
+      .setOrigin(1, 0.5);
+
+    this.cutsceneBox.add([
+      topBar,
+      botBar,
+      lineTop,
+      lineBot,
+      this.cutsceneSpeaker,
+      this.cutsceneBody,
+      nextHint,
+    ]);
+
+    // Click anywhere during an in-game cutscene to advance
+    this.input.on('pointerdown', () => {
+      if (this.cutsceneActive) {
+        this.advanceInGameCutscene();
+      }
+    });
+
+    // Stage 1-1 Cleared Victory Overlay
+    this.stageClearedBanner = this.add
+      .container(0, 0)
+      .setScrollFactor(0)
+      .setDepth(48)
+      .setVisible(false);
+    const vBg = this.add
+      .rectangle(480, 250, 520, 168, 0x16100c, 0.95)
+      .setStrokeStyle(3, 0xe8a846);
+    const vTitle = this.add
+      .text(480, 202, 'STAGE 1-1 CLEARED!', {
+        fontFamily: '"Press Start 2P", ui-monospace, Consolas, monospace',
+        fontSize: '18px',
+        color: '#f6d58e',
+      })
+      .setOrigin(0.5);
+    const vSub = this.add
+      .text(
+        480,
+        244,
+        'IRON HORN BLAST GATE BREACHED!\nNEXT STAGE: TUNNEL NETWORK (MOSI DIGGING & BURROW)',
+        {
+          fontFamily: '"Press Start 2P", ui-monospace, Consolas, monospace',
+          fontSize: '8px',
+          color: '#a7c97e',
+          align: 'center',
+          lineSpacing: 8,
+        },
+      )
+      .setOrigin(0.5);
+    const vHint = this.add
+      .text(480, 300, 'PRESS [R] TO PLAY AGAIN  |  [ESC] PAUSE / TITLE', {
+        fontFamily: 'ui-monospace, Consolas, monospace',
+        fontSize: '11px',
+        fontStyle: 'bold',
+        color: '#f5ead6',
+      })
+      .setOrigin(0.5);
+    this.stageClearedBanner.add([vBg, vTitle, vSub, vHint]);
+  }
+
+  private refreshConduitVisuals(): void {
+    this.conduitGraphics.clear();
+    for (let i = 0; i < this.totems.length; i++) {
+      const t = this.totems[i];
+      const isLit = this.puzzle.lit[i];
+      t.sprite.setTexture(isLit ? 'totem-on' : 'totem-off');
+      t.label.setColor(isLit ? '#fff4c2' : '#ff8a6b');
+      t.hintRing.setVisible(false);
+
+      // Draw glowing copper conduit line to next totem / blast gate
+      const nextX = i + 1 < this.totems.length ? this.totems[i + 1].x : this.blastGate.x;
+      const lineColor = isLit ? 0xf6c95e : 0x7a1a1a;
+      this.conduitGraphics.lineStyle(4, 0x1b1210, 0.9);
+      this.conduitGraphics.lineBetween(t.x, FLOOR_Y - 10, nextX, FLOOR_Y - 10);
+      this.conduitGraphics.lineStyle(2, lineColor, isLit ? 0.95 : 0.7);
+      this.conduitGraphics.lineBetween(t.x, FLOOR_Y - 10, nextX, FLOOR_Y - 10);
+    }
+
+    const litCount = this.puzzle.lit.filter(Boolean).length;
+    this.puzzleBanner.setText(
+      this.puzzle.solved
+        ? `CONDUIT BREACHED! (${this.puzzle.moves} MOVES)`
+        : `CONDUIT LOCK: ${litCount}/5 LIT  |  [E]/HIT TOTEM  |  [U] UNDO  |  [H] HINT  |  [BACKSPACE] RESET`,
+    );
+  }
+
+  private activateConduitTotem(index: number): void {
+    const res = toggleTotem(this.puzzle, index);
+    if (!res.changed) return;
+
+    this.sfx.play(res.solved ? 'token_pickup' : 'hero_switch', 0.75, 25, index * 40);
+    for (const idx of res.toggled) {
+      const t = this.totems[idx];
+      this.spawnSparks(t.x, t.y - 38, this.puzzle.lit[idx] ? 0xfff4c2 : 0xff5238, 10);
+      this.tweens.add({
+        targets: t.sprite,
+        scaleY: 1.15,
+        duration: 90,
+        yoyo: true,
+        ease: 'Quad.easeOut',
+      });
+    }
+    this.refreshConduitVisuals();
+
+    if (res.solved) {
+      this.playGateBreachCutscene();
+    }
+  }
+
+  private stepConduitPuzzle(): void {
+    const inPuzzleZone = this.player.x >= 2240;
+    this.puzzleBanner.setVisible(inPuzzleZone && !this.cutsceneActive);
+
+    // Trigger Cutscene #1 (Puzzle Discovery) the first time the player reaches the courtyard
+    if (!this.puzzleIntroPlayed && this.player.x >= 2280 && !this.puzzle.solved) {
+      this.puzzleIntroPlayed = true;
+      this.startInGameCutscene([
+        {
+          speaker: 'MOSI [SAPPER]',
+          color: '#ff8a3d',
+          line: '"HOLD UP! AN IRON HORN CONDUIT BLAST GATE! MY C4 CANNOT CRACK THAT SHIELD WHILE THE FIVE TOTEMS ARE LOCKED!"',
+          focusX: this.blastGate.x - 120,
+        },
+        {
+          speaker: 'KAZI [RECON SCOUT]',
+          color: '#e8a846',
+          line: '"LOOK AT THE COPPER WIRES: EACH TOTEM FLIPS ITSELF AND ITS NEIGHBORS. PRESS [E] OR STRIKE THE TOTEMS TO LIGHT ALL 5 GOLDEN!"',
+          focusX: this.totems[2].x,
+          onStart: () => {
+            // Visually pulse the center totem & its two linked neighbors while paused to demonstrate coupling!
+            for (const idx of [1, 2, 3]) {
+              const t = this.totems[idx];
+              t.hintRing.setVisible(true);
+              this.tweens.add({
+                targets: t.hintRing,
+                scale: 1.32,
+                alpha: 0.4,
+                duration: 380,
+                yoyo: true,
+                repeat: 3,
+              });
+            }
+          },
+        },
+        {
+          speaker: 'JALIA [SKIRMISHER]',
+          color: '#d9c6a3',
+          line: '"IF THE CIRCUIT TANGLES, HIT [U] TO UNDO, [BACKSPACE] TO RESET, OR [H] FOR MOSI\'S CONDUIT HINT. BREACH THAT GATE!"',
+          focusX: this.player.x,
+          onStart: () => {
+            this.refreshConduitVisuals();
+          },
+        },
+      ]);
+      return;
+    }
+
+    if (this.puzzle.solved) {
+      this.interactPrompt.setVisible(false);
+      return;
+    }
+
+    // Nearest totem prompt & [E] interact
+    let nearest: TotemVisual | null = null;
+    let bestDist = 64;
+    for (const t of this.totems) {
+      const d = Math.abs(this.player.x - t.x);
+      if (d < bestDist && Math.abs(this.player.y - t.y) < 70) {
+        bestDist = d;
+        nearest = t;
+      }
+    }
+
+    if (nearest) {
+      this.interactPrompt.setPosition(nearest.x, nearest.y - 98).setVisible(true);
+      if (Phaser.Input.Keyboard.JustDown(this.keyE)) {
+        this.activateConduitTotem(nearest.index);
+        return;
+      }
+    } else {
+      this.interactPrompt.setVisible(false);
+    }
+
+    // Undo [U], Reset [Backspace], and Solver-Powered Hint [H] inside the puzzle courtyard
+    if (inPuzzleZone) {
+      if (Phaser.Input.Keyboard.JustDown(this.keyU)) {
+        if (undoConduitMove(this.puzzle)) {
+          this.sfx.play('hero_switch', 0.5, 0, -120);
+          this.refreshConduitVisuals();
+          this.spawnCallout(this.player.x, this.player.y - 84, 'UNDO!', '#a4e0de');
+        }
+      } else if (Phaser.Input.Keyboard.JustDown(this.keyBackspace)) {
+        resetConduitPuzzle(this.puzzle);
+        this.sfx.play('hero_switch', 0.5, 0, -220);
+        this.refreshConduitVisuals();
+        this.spawnCallout(this.player.x, this.player.y - 84, 'CONDUIT RESET', '#ff8a6b');
+      } else if (Phaser.Input.Keyboard.JustDown(this.keyH)) {
+        const path = solveConduitBFS(this.puzzle.lit, this.puzzle.specs);
+        if (path && path.length > 0) {
+          const targetIdx = path[0];
+          const targetTotem = this.totems[targetIdx];
+          this.refreshConduitVisuals();
+          targetTotem.hintRing.setVisible(true);
+          this.tweens.killTweensOf(targetTotem.hintRing);
+          this.tweens.add({
+            targets: targetTotem.hintRing,
+            scale: 1.35,
+            alpha: 0.35,
+            duration: 380,
+            yoyo: true,
+            repeat: 4,
+          });
+          this.sfx.play('token_pickup', 0.55, 0);
+          this.spawnEnemyQuip(
+            this.player.x,
+            this.player.y - 94,
+            `MOSI: TRY THE ${this.puzzle.specs[targetIdx].symbol} TOTEM!`,
+            '#fff4c2',
+          );
+        }
+      }
+    }
+  }
+
+  private playGateBreachCutscene(): void {
+    this.startInGameCutscene([
+      {
+        speaker: 'MOSI [SAPPER]',
+        color: '#ff8a3d',
+        line: '"ALL FIVE TOTEMS SURGING! SHIELD\'S DROPPING: STAND BACK, SQUAD! FIRE IN THE HOLE!!"',
+        focusX: this.blastGate.x - 100,
+        onStart: () => {
+          // Surge golden energy bolts from every totem into the Blast Gate!
+          for (const t of this.totems) {
+            const bolt = this.add.circle(t.x, t.y - 36, 7, 0xfff4c2, 0.95).setDepth(20);
+            this.tweens.add({
+              targets: bolt,
+              x: this.blastGate.x,
+              y: this.blastGate.y,
+              duration: 420,
+              ease: 'Cubic.easeIn',
+              onComplete: () => bolt.destroy(),
+            });
+          }
+          this.time.delayedCall(430, () => {
+            this.triggerExplosion(this.blastGate.x, this.blastGate.y - 10, 128);
+            this.triggerExplosion(this.blastGate.x - 16, this.blastGate.y + 28, 96);
+            this.blastGate.setTexture('blast-gate-open');
+            if (this.blastGateCollider) {
+              this.blastGateCollider.destroy();
+              this.blastGateCollider = undefined;
+            }
+          });
+        },
+      },
+      {
+        speaker: 'TEMBO [HEAVY BREACHER]',
+        color: '#a7c97e',
+        line: '"HA! THAT GATE CRACKED LIKE DRY CLAY! EVEN KASONGOO\'S IRON HORN CANNOT STOP THE FIVE!"',
+        focusX: this.blastGate.x - 80,
+      },
+      {
+        speaker: 'KAZI [RECON SCOUT]',
+        color: '#f6d58e',
+        line: '"STAGE 1-1 CLEARED! THE ROAD NORTH TO THE IRON HORN CITADEL IS OURS: FOR THE SAVANNAH!"',
+        focusX: this.player.x,
+        onStart: () => {
+          this.sfx.play('token_pickup', 0.85, 0);
+          this.stageClearedBanner.setVisible(true);
+        },
+      },
+    ]);
+  }
+
+  private startInGameCutscene(steps: InGameCutsceneStep[]): void {
+    if (steps.length === 0) return;
+    this.cutsceneActive = true;
+    this.cutsceneSteps = steps;
+    this.cutsceneIndex = 0;
+    this.cutsceneBox.setVisible(true);
+    this.puzzleBanner.setVisible(false);
+    this.interactPrompt.setVisible(false);
+    // Pause all physics & combat and duck music while the cutscene explains the puzzle!
+    this.physics.world.pause();
+    this.music.setPaused(true);
+    (this.player.body as Phaser.Physics.Arcade.Body).setVelocity(0, 0);
+    this.cameras.main.stopFollow();
+    this.showCurrentCutsceneStep();
+  }
+
+  private showCurrentCutsceneStep(): void {
+    const step = this.cutsceneSteps[this.cutsceneIndex];
+    this.cutsceneSpeaker.setText(step.speaker).setColor(step.color);
+    this.cutsceneBody.setText(step.line);
+    if (step.focusX !== undefined) {
+      this.cameras.main.pan(step.focusX, WORLD_HEIGHT / 2, 420, 'Sine.easeInOut');
+    }
+    step.onStart?.();
+  }
+
+  private advanceInGameCutscene(): void {
+    this.sfx.play('hero_switch', 0.4, 0);
+    this.cutsceneIndex += 1;
+    if (this.cutsceneIndex < this.cutsceneSteps.length) {
+      this.showCurrentCutsceneStep();
+    } else {
+      this.cutsceneActive = false;
+      this.cutsceneBox.setVisible(false);
+      this.refreshConduitVisuals();
+      this.physics.world.resume();
+      this.music.setPaused(false);
+      this.cameras.main.startFollow(this.player, true, 0.14, 0.14);
     }
   }
 }

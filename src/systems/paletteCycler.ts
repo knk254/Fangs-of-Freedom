@@ -209,7 +209,7 @@ export function createCampfireSpec(): PaletteSpriteSpec {
 
   const palette: RgbColor[] = [
     [0, 0, 0],
-    // Flame ramp (1..4) — cycles upward!
+    // Flame ramp (1..4): cycles upward!
     [255, 246, 184],
     [248, 184, 62],
     [232, 93, 42],

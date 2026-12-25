@@ -4,7 +4,7 @@ import Phaser from 'phaser';
  * Hand-crafted pixel-art environment generator for Stage 1-1: Scorched Borderlands.
  * Generates 4 distinct parallax layers, organic cliff/timber/bridge tiles, acacia
  * landmarks, Regime watchtowers, barbed-wire fences, and interactive props cleanly
- * from scratch — zero cropped or copy-pasted raster strips.
+ * from scratch: zero cropped or copy-pasted raster strips.
  */
 
 export function generateScorchedEnvironmentTextures(scene: Phaser.Scene): void {
@@ -134,7 +134,7 @@ function generateMesaLayer(scene: Phaser.Scene): void {
   g.destroy();
 }
 
-/** Layer 2: Midground occupied savannah plains — acacias, guard towers, camo tents, barbed-wire fence (960x260, tileable). */
+/** Layer 2: Midground occupied savannah plains: acacias, guard towers, camo tents, barbed-wire fence (960x260, tileable). */
 function generateMidgroundOutpostLayer(scene: Phaser.Scene): void {
   if (scene.textures.exists('bg-midground')) return;
   const g = scene.add.graphics();
@@ -222,7 +222,7 @@ function generateTerrainAndArchitectureTiles(scene: Phaser.Scene): void {
     g.destroy();
   }
 
-  // 32x32 Deep Red-Earth Cliff Body (underneath top lip — no repeated grass!)
+  // 32x32 Deep Red-Earth Cliff Body (underneath top lip: no repeated grass!)
   if (!scene.textures.exists('tile-cliff-body')) {
     const g = scene.add.graphics();
     g.fillStyle(0x4a2517, 1);

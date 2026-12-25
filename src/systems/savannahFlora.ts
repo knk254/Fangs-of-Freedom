@@ -79,7 +79,7 @@ export function spawnRandomizedSavannahFlora(scene: Phaser.Scene, worldWidth: nu
     x += Phaser.Math.Between(120, 240);
   }
 
-  // 2. Distant Savannah Horizon Trees (scrollFactor: 0.32, depth: 2.1 — kept well behind the action)
+  // 2. Distant Savannah Horizon Trees (scrollFactor: 0.32, depth: 2.1: kept well behind the action)
   x = Phaser.Math.Between(60, 160);
   const distSpan = Math.round(worldWidth * 0.32) + 960;
   const tintPool = [0xe8d0b5, 0xdfc1a0, 0xd4b292];

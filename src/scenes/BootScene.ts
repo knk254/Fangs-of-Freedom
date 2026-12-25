@@ -63,7 +63,7 @@ export default class BootScene extends Phaser.Scene {
   }
 
   private createEnemyAnimations(): void {
-    // Vulture Sniper — full 8-frame 4x2 sheet (0-3 wing-flap fly, 4 hover aim, 5 shoot+muzzle, 6 talon dive, 7 hurt)
+    // Vulture Sniper: full 8-frame 4x2 sheet (0-3 wing-flap fly, 4 hover aim, 5 shoot+muzzle, 6 talon dive, 7 hurt)
     if (!this.anims.exists('enemy-vulture-walk')) {
       const key = 'enemy-vulture-sheet';
       this.anims.create({
@@ -119,7 +119,7 @@ export default class BootScene extends Phaser.Scene {
       });
     }
 
-    // Buffalo Enforcer — full 8-frame 4x2 sheet (0-3 heavy stride, 4 braced aim, 5 shoot+muzzle, 6 horn charge, 7 hurt)
+    // Buffalo Enforcer: full 8-frame 4x2 sheet (0-3 heavy stride, 4 braced aim, 5 shoot+muzzle, 6 horn charge, 7 hurt)
     if (!this.anims.exists('enemy-buffalo-walk')) {
       const key = 'enemy-buffalo-sheet';
       this.anims.create({
@@ -178,7 +178,7 @@ export default class BootScene extends Phaser.Scene {
       });
     }
 
-    // Croc Infiltrator — full 8-frame 4x2 sheet (0-3 stalk walk, 4 ambush raise, 5 machete lunge, 6 gas toss/whip, 7 hurt)
+    // Croc Infiltrator: full 8-frame 4x2 sheet (0-3 stalk walk, 4 ambush raise, 5 machete lunge, 6 gas toss/whip, 7 hurt)
     if (!this.anims.exists('enemy-croc-walk')) {
       const key = 'enemy-croc-sheet';
       this.anims.create({
@@ -905,6 +905,107 @@ export default class BootScene extends Phaser.Scene {
       g.fillStyle(0xfff4c2, 1);
       g.fillRect(2, 2, 4, 4);
       g.generateTexture('proj-flare', 8, 10);
+      g.destroy();
+    }
+
+    // Ancient Savannah Conduit Totem: OFF (Crimson Locked, 34x68)
+    if (!this.textures.exists('totem-off')) {
+      const g = this.add.graphics();
+      // Pedestal & carved stone pillar
+      g.fillStyle(0x14110e, 1);
+      g.fillRect(3, 56, 28, 12);
+      g.fillRect(7, 8, 20, 50);
+      g.fillRect(11, 2, 12, 8);
+      g.fillStyle(0x524136, 1);
+      g.fillRect(5, 58, 24, 8);
+      g.fillRect(9, 10, 16, 48);
+      g.fillStyle(0x756051, 1);
+      g.fillRect(10, 12, 4, 44);
+      // Carved savannah bands
+      g.fillStyle(0x2b2019, 1);
+      g.fillRect(9, 20, 16, 3);
+      g.fillRect(9, 44, 16, 3);
+      // Crimson locked crystal core
+      g.fillStyle(0x8f1117, 1);
+      g.fillRect(12, 26, 10, 14);
+      g.fillStyle(0xff3b3b, 1);
+      g.fillRect(14, 28, 6, 10);
+      g.fillStyle(0xffa6a6, 1);
+      g.fillRect(15, 29, 2, 4);
+      g.generateTexture('totem-off', 34, 68);
+      g.destroy();
+    }
+
+    // Ancient Savannah Conduit Totem: ON (Golden Power Surge, 34x68)
+    if (!this.textures.exists('totem-on')) {
+      const g = this.add.graphics();
+      g.fillStyle(0x14110e, 1);
+      g.fillRect(3, 56, 28, 12);
+      g.fillRect(7, 8, 20, 50);
+      g.fillRect(11, 2, 12, 8);
+      g.fillStyle(0x6e5434, 1);
+      g.fillRect(5, 58, 24, 8);
+      g.fillRect(9, 10, 16, 48);
+      g.fillStyle(0xa88246, 1);
+      g.fillRect(10, 12, 4, 44);
+      // Illuminated golden savannah bands
+      g.fillStyle(0xf6c95e, 1);
+      g.fillRect(9, 20, 16, 3);
+      g.fillRect(9, 44, 16, 3);
+      // Blazing golden power core
+      g.fillStyle(0xe8a846, 1);
+      g.fillRect(11, 25, 12, 16);
+      g.fillStyle(0xfff4c2, 1);
+      g.fillRect(13, 27, 8, 12);
+      g.fillStyle(0xffffff, 1);
+      g.fillRect(15, 29, 4, 8);
+      g.generateTexture('totem-on', 34, 68);
+      g.destroy();
+    }
+
+    // Iron Horn Armored Blast Gate: LOCKED (56x148)
+    if (!this.textures.exists('blast-gate-locked')) {
+      const g = this.add.graphics();
+      g.fillStyle(0x14161a, 1);
+      g.fillRect(0, 0, 56, 148);
+      g.fillStyle(0x2f3640, 1);
+      g.fillRect(4, 4, 48, 140);
+      g.fillStyle(0x4a5564, 1);
+      g.fillRect(8, 8, 16, 132);
+      g.fillRect(32, 8, 16, 132);
+      // Hazard yellow/black chevron bars
+      for (let y = 18; y < 130; y += 26) {
+        g.fillStyle(0xe8a846, 1);
+        g.fillRect(6, y, 44, 6);
+        g.fillStyle(0x14161a, 1);
+        g.fillRect(14, y, 8, 6);
+        g.fillRect(32, y, 8, 6);
+      }
+      // Red energy lock core
+      g.fillStyle(0x8f1117, 1);
+      g.fillRect(18, 56, 20, 32);
+      g.fillStyle(0xff3b3b, 1);
+      g.fillRect(22, 60, 12, 24);
+      g.fillStyle(0xffd4d4, 1);
+      g.fillRect(26, 64, 4, 12);
+      g.generateTexture('blast-gate-locked', 56, 148);
+      g.destroy();
+    }
+
+    // Iron Horn Armored Blast Gate: BREACHED RUINS (56x148)
+    if (!this.textures.exists('blast-gate-open')) {
+      const g = this.add.graphics();
+      // Left & right shattered frame pillars only: center wide open!
+      g.fillStyle(0x14161a, 1);
+      g.fillRect(0, 0, 12, 148);
+      g.fillRect(44, 0, 12, 148);
+      g.fillRect(0, 0, 56, 14);
+      g.fillStyle(0x3a434f, 1);
+      g.fillRect(2, 12, 8, 134);
+      g.fillRect(46, 12, 8, 134);
+      g.fillStyle(0xa7c97e, 1);
+      g.fillRect(16, 4, 24, 6); // Green cleared beacon
+      g.generateTexture('blast-gate-open', 56, 148);
       g.destroy();
     }
 

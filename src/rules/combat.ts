@@ -1040,27 +1040,27 @@ export const ENEMY_QUIPS: Record<EnemyKind, EnemyQuipBank> = {
   hyena: {
     spot: ['HEH-HEH! FRESH MEAT!', 'LOOK WHO WANDERED IN!', 'GET THE REBELS!'],
     attack: ['CHEW ON THIS!', 'LAUGH THIS OFF!', "RIP 'EM APART!"],
-    death: ['NOT... FUNNY...', 'PACK... AVENGE ME...', 'UGH—MY RIBS!'],
+    death: ['FOR KASONGOO!!', 'TELL KASONGOO... I TRIED!', 'KASONGOO WILL AVENGE ME!'],
   },
   croc: {
     spot: ['YOU NEVER SAW ME...', "SWAMP'S CLAIMIN' YOU!", 'TIME TO BITE...'],
     attack: ['SNAP! CRUNCH!', 'TAIL TO THE FACE!', 'BREATHE THIS IN!'],
-    death: ['BACK TO THE MUD...', 'MY SCALES...!', 'SLIPPED...'],
+    death: ['FOR KASONGOO!! BACK TO THE MUD...', 'MY SCALES... FOR KASONGOO!!', 'KASONGOO... REMEMBER ME!'],
   },
   vulture: {
     spot: ['EYES ON PREY!', 'CARRION INCOMING!', 'LOCKED ON TARGET!'],
     attack: ['DEATH FROM ABOVE!', 'PICK YOUR BONES!', 'SWOOPING IN!'],
-    death: ['CLIPPED MY WINGS!', 'GOING DOWN—!', 'CURSE YOU!'],
+    death: ['FOR KASONGOO!! GOING DOWN...!', 'CLIPPED MY WINGS... KASONGOO!!', 'FOR KASONGOO!!'],
   },
   buffalo: {
     spot: ['STAMPEDE TIME!', 'HOLD THE LINE!', "YOU AIN'T PASSIN'!"],
     attack: ['HORNS FIRST!', 'EAT LEAD, REBEL!', "TRAMPLE 'EM!"],
-    death: ['TIMBER...!', 'TOO HEAVY TO FALL...', 'BROKEN... HORN!'],
+    death: ['FOR KASONGOO!! TIMBER...!', 'BROKEN HORN... FOR KASONGOO!!', 'KASONGOO... FORGIVE ME!'],
   },
   rhino: {
     spot: ['CRUSH THE UPRISING!', 'NONE BREAK MY SHIELD!', 'SIEGE MODE!'],
     attack: ['FLAT AS DUST!', 'FEEL THE HAMMER!', 'RAIN FIRE!'],
-    death: ['IMPOSSIBLE...!', 'MY ARMOR... SHATTERED!', 'THE WALL FALLS...'],
+    death: ['FOR KASONGOO!! IMPOSSIBLE...!', 'MY ARMOR... FOR KASONGOO!!', 'THE WALL FALLS... KASONGOO!'],
   },
 };
 
